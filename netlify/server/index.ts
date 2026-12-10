@@ -8,26 +8,24 @@
 
 import type { Config, Context } from "@netlify/server";
 import { ensureLoaded, getSpace, notifyChanged, readMedia, serial } from "./data.ts";
-import { viewerFromHeaders } from "./auth.ts";
+import { viewerFromHeaders, type Viewer } from "./auth.ts";
 import { fail, readInput, reply, type PlayerRequest, type PostRequest, type Route } from "./http.ts";
 import { openSocket } from "./live.ts";
-import { beforeStart, currentSettings, gameDay, gamesOver, type Viewer } from "./rules.ts";
+import * as tune from "./games/tune.ts";
+import { beforeStart, currentSettings, gameDay, gamesOver } from "./schedule.ts";
 import { stateFor } from "./view.ts";
 import { hostLogin, login, signup, updateMe } from "./routes/accounts.ts";
-import { claimDuckling, deleteMyMeme, guessCode, guessTune, play, submitMeme } from "./routes/games.ts";
+import { claimDuckling, deleteMyMeme, guessCode, guessTune, play, submitMeme } from "./routes/play.ts";
 import {
-  deal,
   deleteMeme,
   deleteTuneClip,
-  recordCallout,
-  recordMission,
   removePlayer,
-  resetInfiltration,
   saveDayContent,
   saveTuneClip,
   updateSettings,
   wipeTestData,
 } from "./routes/host.ts";
+import * as infiltration from "./routes/infiltration.ts";
 
 // Live updates only reach sockets on the same instance, so there must be exactly one.
 export const config: Config = { path: "/api/*", scale: { max: 1 } };
@@ -43,10 +41,10 @@ const HOST_ROUTES: Record<string, Route> = {
   "host/settings": updateSettings,
   "host/remove-player": removePlayer,
   "host/meme-delete": deleteMeme,
-  "host/deal": deal,
-  "host/tag": recordMission,
-  "host/callout": recordCallout,
-  "host/reset": resetInfiltration,
+  "host/deal": infiltration.deal,
+  "host/tag": infiltration.recordMission,
+  "host/callout": infiltration.recordCallout,
+  "host/reset": infiltration.reset,
   "host/test-reset": wipeTestData,
 };
 
@@ -117,7 +115,7 @@ async function media(rawName: string, viewer: Viewer): Promise<Response> {
   const tuneDay = name.match(/^tune-(\d{4}-\d{2}-\d{2})$/)?.[1];
   const notFound = new Response("Not found", { status: 404 });
 
-  if (tuneDay && tuneDay > gameDay(viewer) && !viewer.isHost) return notFound;
+  if (tuneDay && !tune.isReleased(tuneDay, gameDay(viewer)) && !viewer.isHost) return notFound;
 
   const file = await readMedia(name);
 

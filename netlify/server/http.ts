@@ -1,7 +1,7 @@
 /* Request and response helpers shared by the routes. */
 
 import type { Space } from "./data.ts";
-import type { Viewer } from "./rules.ts";
+import type { Viewer } from "./auth.ts";
 import type { Player, Settings } from "./types.ts";
 
 export const reply = (data: unknown, status = 200) =>

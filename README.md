@@ -9,16 +9,18 @@ updates to every open page over a WebSocket.
 - `netlify/server/` (in reading order):
   - `index.ts`: the entry point. It sends each request to its route: the route tables there list every
     action and who may call it.
-  - `routes/accounts.ts`, `routes/games.ts` and `routes/host.ts`: what each action does.
-  - `infiltration.ts`: the Infiltration Protocol chain (dealing, missions, call-outs).
-  - `view.ts`: what each person may see. Nobody gets the Wordle word or unfound Connections groups
-    before finishing; other players' guesses are hidden; memes are anonymous while voting.
+  - `games/`: one file per game with its rules: limits, scoring, and what players may see of it.
+    `debate.ts`, `wordle.ts`, `connections.ts`, `tune.ts`, `memes.ts`, `code.ts`, `ducks.ts`,
+    `infiltration.ts`. No storage or HTTP in here.
+  - `routes/`: what each action does, using those rules. `play.ts` (players), `accounts.ts`, `host.ts`
+    and `infiltration.ts` (host panel).
+  - `view.ts`: puts together the state each person is sent, from each game's visibility rules.
   - `live.ts`: the WebSocket at `/api/ws`. When anything changes, every connected page is sent its own
     copy of the state. Pages that can't hold a socket poll `/api/state` every 15 seconds instead.
   - `data.ts`: game data in memory, written through to Blobs. It uses the same storage keys as the old
     Functions API, so existing sign-ups carry over.
-  - `rules.ts` (dates, phases, answer checks), `auth.ts` (tokens, PINs), `types.ts` (every stored
-    record), `http.ts`, `hash.ts`, `seed.ts`.
+  - `types.ts` (every stored record), `schedule.ts` (dates), `auth.ts` (tokens, PINs), `input.ts`
+    (reading posted values), `http.ts`, `hash.ts`, `seed.ts`.
 - The server runs as **one instance** (`scale: { max: 1 }` in `index.ts`). Each instance only reaches its
   own sockets, and Netlify Server has no way to broadcast between instances, so don't raise this.
 - Netlify Server is in Early Access and needs **Node 24 or later** (pinned in `.node-version`).

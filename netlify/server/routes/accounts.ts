@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { deleteRecord, saveRecord, type Space } from "../data.ts";
 import { hashPin, hostToken, isHostPassword, playerToken } from "../auth.ts";
 import { done, fail, reply, type PlayerRequest, type PostRequest } from "../http.ts";
-import { asObject, asText } from "../rules.ts";
+import { asObject, asText } from "../input.ts";
 import { GAME_KEYS, type GameChoices } from "../types.ts";
 
 const MAX_NAME_LENGTH = 40;

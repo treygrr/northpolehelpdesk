@@ -1,23 +1,27 @@
-/* What players do in the games. Every route here runs only while the games are open. */
+/*
+ * What players do in the games. Every route here runs only while the games are open. Each game's rules
+ * are in games/<game>.ts; these routes check the request, apply the rules and save the result.
+ */
 
 import { claimDuck, db, deleteMedia, deleteRecord, saveMedia, saveRecord } from "../data.ts";
-import { keyedHash } from "../hash.ts";
+import * as code from "../games/code.ts";
+import * as connections from "../games/connections.ts";
+import * as debate from "../games/debate.ts";
+import * as ducks from "../games/ducks.ts";
+import * as memes from "../games/memes.ts";
+import * as tune from "../games/tune.ts";
+import * as wordle from "../games/wordle.ts";
 import { done, fail, uploadedFile, type PlayerRequest } from "../http.ts";
-import { asObject, asText, memePhase, normalizeCode, normalizeSongTitle, upperWords } from "../rules.ts";
-import { dayForPlayer, memeOwnerFromAnonymousId } from "../view.ts";
-import { GOLDEN_DUCK, type ConnectionsRound, type Plays, type WordleRound } from "../types.ts";
-
-const WORDLE_GUESSES = 6;
-const CONNECTIONS_MISTAKES = 4;
-const TUNE_TRIES = 3;
-const MAX_MEME_BYTES = 3_000_000;
-const MEME_TYPES = /^image\/(jpeg|png|webp|gif)$/;
+import { asObject, asText, upperWords } from "../input.ts";
+import { dayForPlayer } from "../view.ts";
+import { GOLDEN_DUCK, type Plays } from "../types.ts";
 
 /** A copy of the player's plays to change and save. */
 const playsOf = ({ space, playerId }: PlayerRequest): Plays => structuredClone(space.plays[playerId] ?? {});
 
 async function savePlays(request: PlayerRequest, plays: Plays, extra: object = {}) {
   await saveRecord(request.space, "plays", request.playerId, plays);
+
   return done({ plays, ...extra });
 }
 
@@ -42,20 +46,13 @@ async function voteInDebate(request: PlayerRequest, side: unknown) {
 
   if (!db.days[today]?.debate) return fail("No debate today");
 
-  if (side !== "a" && side !== "b") return fail("Pick a side");
+  if (!debate.isSide(side)) return fail("Pick a side");
 
   const plays = playsOf(request);
 
   plays.debate = { ...plays.debate, [today]: side };
+
   return savePlays(request, plays);
-}
-
-/** The round after one more guess. */
-function nextWordleRound(round: WordleRound | undefined, guess: string, answer: string): WordleRound {
-  const guesses = [...(round?.guesses ?? []), guess];
-  const won = guess === answer;
-
-  return { guesses, won, done: won || guesses.length >= WORDLE_GUESSES };
 }
 
 async function guessWordle(request: PlayerRequest, rawGuess: string) {
@@ -72,33 +69,11 @@ async function guessWordle(request: PlayerRequest, rawGuess: string) {
   const answer = day.word.toUpperCase();
   const guess = rawGuess.toUpperCase();
 
-  if (guess.length !== answer.length || !/^[A-Z]+$/.test(guess)) return fail("Not enough letters");
+  if (!wordle.isWellFormed(guess, answer)) return fail("Not enough letters");
 
-  plays.wordle = { ...plays.wordle, [today]: nextWordleRound(round, guess, answer) };
+  plays.wordle = { ...plays.wordle, [today]: wordle.nextRound(round, guess, answer) };
+
   return savePlays(request, plays, { day: dayForPlayer(day, plays, today) });
-}
-
-const NEW_CONNECTIONS_ROUND: ConnectionsRound = { found: [], mistakes: 0, tried: [], done: false };
-
-/** Checks four words against the puzzle's groups. "one" means three of them share a group. */
-function scoreConnectionsGuess(groups: string[][], round: ConnectionsRound, words: string[]) {
-  const groupIndex = groups.findIndex((group) => words.every((word) => group.includes(word)));
-  const next = { ...round, found: [...round.found], tried: [...(round.tried ?? [])] };
-  let result: "hit" | "one" | "miss" = "hit";
-
-  if (groupIndex >= 0 && !round.found.includes(groupIndex)) {
-    next.found.push(groupIndex);
-  } else {
-    next.mistakes++;
-    next.tried.push(words.join("|"));
-
-    const oneAway = groups.some((group) => words.filter((word) => group.includes(word)).length === 3);
-
-    result = oneAway ? "one" : "miss";
-  }
-
-  next.done = next.found.length === groups.length || next.mistakes >= CONNECTIONS_MISTAKES;
-  return { next, result, groupIndex };
 }
 
 async function guessConnections(request: PlayerRequest, picked: string[]) {
@@ -108,20 +83,21 @@ async function guessConnections(request: PlayerRequest, picked: string[]) {
   if (!Array.isArray(day?.conn)) return fail("No puzzle today");
 
   const plays = playsOf(request);
-  const round = { ...NEW_CONNECTIONS_ROUND, ...plays.conn?.[today] };
+  const round = { ...connections.NEW_ROUND, ...plays.conn?.[today] };
 
   if (round.done) return fail("You've already finished today's puzzle");
 
   const words = [...picked].sort();
 
-  if (words.length !== 4) return fail("Pick four words");
+  if (words.length !== connections.WORDS_PER_GROUP) return fail("Pick four words");
 
-  if (round.tried?.includes(words.join("|"))) return fail("Already guessed");
+  if (round.tried?.includes(connections.guessKey(words))) return fail("Already guessed");
 
   const groups = day.conn.map((group) => upperWords(group?.words));
-  const { next, result, groupIndex } = scoreConnectionsGuess(groups, round, words);
+  const { next, result, groupIndex } = connections.score(groups, round, words);
 
   plays.conn = { ...plays.conn, [today]: next };
+
   return savePlays(request, plays, {
     result,
     group: day.conn[groupIndex]?.name ?? null,
@@ -131,9 +107,9 @@ async function guessConnections(request: PlayerRequest, picked: string[]) {
 
 /** Votes arrive with the meme's anonymous id. */
 async function voteForMeme(request: PlayerRequest, anonymousId: string) {
-  if (memePhase(request.settings, request.today) !== "vote") return fail("Voting isn't open");
+  if (memes.phase(request.settings, request.today) !== "vote") return fail("Voting isn't open");
 
-  const ownerId = memeOwnerFromAnonymousId(request.space, anonymousId);
+  const ownerId = memes.ownerOf(Object.keys(request.space.memes), anonymousId);
 
   if (!ownerId) return fail("That meme is gone");
 
@@ -142,6 +118,7 @@ async function voteForMeme(request: PlayerRequest, anonymousId: string) {
   const plays = playsOf(request);
 
   plays.memeVote = ownerId;
+
   return savePlays(request, plays);
 }
 
@@ -149,23 +126,23 @@ async function voteForMeme(request: PlayerRequest, anonymousId: string) {
 
 export async function guessTune(request: PlayerRequest) {
   const { today, body } = request;
-  const tune = db.tunes[today];
+  const clip = db.tunes[today];
 
-  if (!tune) return fail("No clip today");
+  if (!clip) return fail("No clip today");
 
   const plays = playsOf(request);
   const round = plays.tune?.[today];
-  const tries = round?.tries ?? [];
 
-  if (round?.correct || tries.length >= TUNE_TRIES) return fail("You've already finished today's tune");
+  if (tune.isFinished(round)) return fail("You've already finished today's tune");
 
-  const guess = asText(body.guess).trim().slice(0, 80);
+  const guess = asText(body.guess).trim().slice(0, tune.MAX_GUESS_LENGTH);
 
   if (!guess) return fail("Type a song title");
 
-  const correct = (tune.answers || []).includes(keyedHash(`song:${normalizeSongTitle(guess)}`));
+  const tries = [...(round?.tries ?? []), guess];
 
-  plays.tune = { ...plays.tune, [today]: { tries: [...tries, guess], correct } };
+  plays.tune = { ...plays.tune, [today]: { tries, correct: tune.isCorrect(clip, guess) } };
+
   return savePlays(request, plays);
 }
 
@@ -178,16 +155,16 @@ export async function guessCode(request: PlayerRequest) {
 
   if (plays.code?.solvedAt) return done({ correct: true, plays });
 
-  const correct = keyedHash(`pw:${normalizeCode(body.guess)}`) === settings.codeHash;
-  const tries = (plays.code?.tries ?? 0) + 1;
+  const correct = code.isCorrect(settings, body.guess);
 
-  plays.code = correct ? { tries, solvedAt: Date.now() } : { tries };
+  plays.code = code.nextProgress(plays.code, correct);
+
   return savePlays(request, plays, { correct });
 }
 
 /** The first player to enter a duckling's code gets it. */
 export async function claimDuckling({ body, settings, space, playerId }: PlayerRequest) {
-  const codeHash = keyedHash(`duck:${normalizeCode(body.code)}`);
+  const codeHash = ducks.codeHash(body.code);
   const kind = settings.ducks?.[codeHash];
 
   if (!kind) return fail("That isn't a duckling code");
@@ -202,30 +179,30 @@ export async function claimDuckling({ body, settings, space, playerId }: PlayerR
 }
 
 export async function submitMeme({ form, settings, today, space, playerId }: PlayerRequest) {
-  if (memePhase(settings, today) !== "submit") return fail("Meme submissions are closed");
+  if (memes.phase(settings, today) !== "submit") return fail("Meme submissions are closed");
 
   const file = uploadedFile(form);
 
   if (!file) return fail("Choose an image");
 
-  if (file.size > MAX_MEME_BYTES) return fail("That image is too large");
+  if (file.size > memes.MAX_IMAGE_BYTES) return fail("That image is too large");
 
-  if (!MEME_TYPES.test(file.type)) return fail("Images only, please");
+  if (!memes.isImageType(file.type)) return fail("Images only, please");
 
   const at = Date.now();
+  const caption = asText(form?.get("caption")).slice(0, memes.MAX_CAPTION_LENGTH);
 
   await saveMedia(`meme-${playerId}`, await file.arrayBuffer(), file.type);
-
-  const caption = asText(form?.get("caption")).slice(0, 140);
-
   await saveRecord(space, "memes", playerId, { src: `/api/media/meme-${playerId}?v=${at}`, caption, at });
+
   return done();
 }
 
 export async function deleteMyMeme({ settings, today, space, playerId }: PlayerRequest) {
-  if (memePhase(settings, today) !== "submit") return fail("Meme submissions are closed");
+  if (memes.phase(settings, today) !== "submit") return fail("Meme submissions are closed");
 
   await deleteRecord(space, "memes", playerId);
   await deleteMedia(`meme-${playerId}`);
+
   return done();
 }

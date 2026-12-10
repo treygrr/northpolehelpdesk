@@ -1,126 +1,63 @@
 /*
- * What each viewer is allowed to see. Players never receive today's answers, other players' guesses,
- * or who entered which meme before voting closes. Hosts see everything.
+ * What each viewer is allowed to see. Each game's rules decide what of it a player may see
+ * (games/<game>.ts); this puts the whole state together. Hosts see everything.
  */
 
 import { db, type Space } from "./data.ts";
-import { keyedHash } from "./hash.ts";
-import {
-  currentSettings,
-  gameDay,
-  memePhase,
-  upperWords,
-  wordleColors,
-  type MemePhase,
-  type Viewer,
-} from "./rules.ts";
-import { GOLDEN_DUCK, type ConnectionsGroup, type Day, type Plays, type Settings } from "./types.ts";
+import type { Viewer } from "./auth.ts";
+import * as code from "./games/code.ts";
+import * as connections from "./games/connections.ts";
+import * as ducks from "./games/ducks.ts";
+import * as memes from "./games/memes.ts";
+import * as tune from "./games/tune.ts";
+import * as wordle from "./games/wordle.ts";
+import { currentSettings, gameDay } from "./schedule.ts";
+import type { Day, Plays, Settings } from "./types.ts";
 
-/* ---------- today's puzzles ---------- */
-
-/**
- * Today's puzzles as one player sees them. The Wordle word is replaced by its length and the colours of
- * their guesses until they finish; Connections groups stay hidden until found, with the leftover words
- * listed for the board.
- */
-export function dayForPlayer(day: Day, plays: Plays, date: string) {
-  const view: Record<string, unknown> = { ...day };
-
-  if (day.word) {
-    const answer = day.word.toUpperCase();
-    const round = plays.wordle?.[date];
-
-    delete view.word;
-    view.len = answer.length;
-    view.marks = upperWords(round?.guesses).map((guess) => wordleColors(guess, answer));
-
-    if (round?.done) view.word = answer;
-  }
-
-  if (Array.isArray(day.conn)) {
-    const round = plays.conn?.[date];
-    const isShown = (index: number) => !!round?.done || (round?.found ?? []).includes(index);
-    const hidden = { name: null, words: null };
-
-    view.conn = day.conn.map((group, index) => (isShown(index) ? group : hidden));
-    view.connLeft = day.conn
-      .flatMap((group: ConnectionsGroup, index) => (isShown(index) ? [] : upperWords(group?.words)))
-      .sort();
-  }
-
-  return view;
-}
-
-/** Another player's plays, with today's guesses blanked out (their number still counts on the board). */
-function withoutTodaysGuesses(plays: Plays, date: string): Plays {
-  const view: Plays = { ...plays };
-  const wordle = plays.wordle?.[date];
-  const tune = plays.tune?.[date];
-  const connections = plays.conn?.[date];
-
-  if (wordle) {
-    view.wordle = { ...plays.wordle, [date]: { ...wordle, guesses: (wordle.guesses ?? []).map(() => "") } };
-  }
-
-  if (tune) {
-    view.tune = { ...plays.tune, [date]: { ...tune, tries: (tune.tries ?? []).map(() => "") } };
-  }
-
-  if (connections) {
-    const { tried: _wrongGuesses, ...rest } = connections;
-
-    view.conn = { ...plays.conn, [date]: rest };
-  }
-
-  return view;
-}
-
-/* ---------- memes ---------- */
-
-/** While voting is open, memes go by an id that doesn't reveal whose they are. */
-export const anonymousMemeId = (ownerId: string) => `a${keyedHash(`meme:${ownerId}`).slice(0, 14)}`;
-
-export const memeOwnerFromAnonymousId = (space: Space, anonymousId: string) =>
-  Object.keys(space.memes).find((ownerId) => anonymousMemeId(ownerId) === anonymousId) ?? null;
-
-/** Who is looking, and when: everything the visible* functions below need. */
+/** Who is looking, and when. */
 interface Audience {
   viewer: Viewer;
   /** The viewer's player id, if they're a signed-in player. */
   me: string | null;
   today: string;
-  phase: MemePhase;
+  memes: memes.Audience;
 }
 
-/** While people submit, players see only their own meme. */
-const canSeeMeme = ({ viewer, phase, me }: Audience, ownerId: string) =>
-  viewer.isHost || phase !== "submit" || ownerId === me;
+/** Today's puzzles as one player sees them (see games/wordle.ts and games/connections.ts). */
+export function dayForPlayer(day: Day, plays: Plays, date: string) {
+  const { word, conn, ...rest } = day;
 
-/** The key a meme is listed under: anonymous for players while voting is open. */
-const memeKey = ({ viewer, phase }: Audience, ownerId: string) =>
-  !viewer.isHost && phase === "vote" ? anonymousMemeId(ownerId) : ownerId;
-
-/**
- * A player's meme vote as this audience sees it: until voting closes, players see their own vote, and
- * everyone else's only as "hidden". Votes for removed memes are dropped.
- */
-function memeVoteAsSeen(space: Space, audience: Audience, voterId: string, plays: Plays): Plays {
-  const vote = plays.memeVote;
-
-  if (!vote) return plays;
-
-  if (!space.memes[vote]) {
-    const { memeVote: _removed, ...rest } = plays;
-
-    return rest;
-  }
-
-  if (audience.viewer.isHost || audience.phase === "done") return plays;
-
-  return { ...plays, memeVote: voterId === audience.me ? memeKey(audience, vote) : "hidden" };
+  return {
+    ...rest,
+    ...(word ? wordle.forPlayer(word, plays.wordle?.[date]) : {}),
+    ...(Array.isArray(conn) ? connections.forPlayer(conn, plays.conn?.[date]) : {}),
+  };
 }
 
-/* ---------- the whole state ---------- */
+/** Another player's plays, with today's guesses hidden (how many they took still counts on the board). */
+function withoutTodaysGuesses(plays: Plays, date: string): Plays {
+  const view: Plays = { ...plays };
+  const wordleRound = plays.wordle?.[date];
+  const tuneRound = plays.tune?.[date];
+  const connectionsRound = plays.conn?.[date];
+
+  if (wordleRound) view.wordle = { ...plays.wordle, [date]: wordle.hideGuesses(wordleRound) };
+
+  if (tuneRound) view.tune = { ...plays.tune, [date]: tune.hideTries(tuneRound) };
+
+  if (connectionsRound) view.conn = { ...plays.conn, [date]: connections.hideWrongGuesses(connectionsRound) };
+
+  return view;
+}
+
+/** A player's meme vote as this audience sees it. Votes for removed memes are dropped. */
+function withMemeVoteAsSeen(space: Space, audience: Audience, voterId: string, plays: Plays): Plays {
+  const { memeVote, ...rest } = plays;
+
+  if (!memeVote || !space.memes[memeVote]) return rest;
+
+  return { ...rest, memeVote: memes.voteAsSeen(audience.memes, voterId, memeVote) };
+}
 
 function visiblePlays(space: Space, audience: Audience) {
   const result: Record<string, Plays> = {};
@@ -129,7 +66,7 @@ function visiblePlays(space: Space, audience: Audience) {
     const ownOrHost = audience.viewer.isHost || playerId === audience.me;
     const plays = ownOrHost ? stored : withoutTodaysGuesses(stored, audience.today);
 
-    result[playerId] = memeVoteAsSeen(space, audience, playerId, plays);
+    result[playerId] = withMemeVoteAsSeen(space, audience, playerId, plays);
   }
 
   return result;
@@ -139,11 +76,16 @@ function visibleMemes(space: Space, audience: Audience) {
   const result: Record<string, object> = {};
 
   for (const [ownerId, meme] of Object.entries(space.memes)) {
-    if (!canSeeMeme(audience, ownerId)) continue;
+    if (!memes.canSee(audience.memes, ownerId)) continue;
 
     const mine = ownerId === audience.me ? { mine: true } : {};
 
-    result[memeKey(audience, ownerId)] = { src: meme.src, caption: meme.caption, at: meme.at, ...mine };
+    result[memes.keyFor(audience.memes, ownerId)] = {
+      src: meme.src,
+      caption: meme.caption,
+      at: meme.at,
+      ...mine,
+    };
   }
 
   return result;
@@ -162,16 +104,12 @@ function visibleDays(space: Space, { viewer, me, today }: Audience) {
   return result;
 }
 
-/** Clips up to today. Only hosts get the accepted answers. */
+/** Clips released so far (all of them for hosts). */
 function visibleTunes({ viewer, today }: Audience) {
   const result: Record<string, object> = {};
 
-  for (const [date, tune] of Object.entries(db.tunes)) {
-    if (!viewer.isHost && date > today) continue;
-
-    const answers = viewer.isHost ? tune.answerText || [] : undefined;
-
-    result[date] = { src: tune.src, start: tune.start, hint: tune.hint, answers };
+  for (const [date, clip] of Object.entries(db.tunes)) {
+    if (viewer.isHost || tune.isReleased(date, today)) result[date] = tune.forViewer(clip, viewer.isHost);
   }
 
   return result;
@@ -179,18 +117,15 @@ function visibleTunes({ viewer, today }: Audience) {
 
 /** Settings without secrets: clues not yet due and the duckling codes stay with the hosts. */
 function visibleSettings(settings: Settings, space: Space, { viewer, today }: Audience) {
-  const duckKinds = Object.values(settings.ducks ?? {});
-
   return {
     voteOpen: settings.voteOpen,
     voteClose: settings.voteClose,
     start: settings.start,
     end: settings.end,
     closed: !!settings.closed,
-    clues: settings.clues.filter((clue) => viewer.isHost || !clue.on || clue.on <= today),
+    clues: code.visibleClues(settings.clues, viewer.isHost, today),
     codeSet: !!settings.codeHash,
-    duckTotal: duckKinds.length,
-    goldTotal: duckKinds.filter((kind) => kind === GOLDEN_DUCK).length,
+    ...ducks.totals(settings),
     memeCount: Object.keys(space.memes).length,
     duckCodes: viewer.isHost ? (settings.duckCodes ?? null) : undefined,
   };
@@ -220,7 +155,8 @@ export function stateFor(space: Space, viewer: Viewer) {
   const today = gameDay(viewer);
   const settings = currentSettings();
   const me = viewer.playerId && space.players[viewer.playerId] ? viewer.playerId : null;
-  const audience: Audience = { viewer, me, today, phase: memePhase(settings, today) };
+  const memeAudience = { isHost: viewer.isHost, me, phase: memes.phase(settings, today) };
+  const audience: Audience = { viewer, me, today, memes: memeAudience };
 
   return {
     test: viewer.isTest,

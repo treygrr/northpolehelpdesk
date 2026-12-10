@@ -5,8 +5,8 @@
 
 import { getWebSockets, onShutdown, upgradeWebSocket, type WebSocket } from "@netlify/server";
 import { getSpace, onDataChange } from "./data.ts";
-import { viewerFrom } from "./auth.ts";
-import { realToday, type Viewer } from "./rules.ts";
+import { viewerFrom, type Viewer } from "./auth.ts";
+import { realToday } from "./schedule.ts";
 import { stateFor } from "./view.ts";
 
 /** Changes are sent at most this often, so a burst of plays becomes one update. */

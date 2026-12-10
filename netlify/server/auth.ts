@@ -5,7 +5,15 @@
 
 import { createHash, scryptSync, timingSafeEqual } from "node:crypto";
 import { keyedHash } from "./hash.ts";
-import { isDate, type Viewer } from "./rules.ts";
+import { isDate } from "./input.ts";
+
+/** Who is asking: a player (or nobody), whether they're a host, and the day a host is testing, if any. */
+export interface Viewer {
+  playerId: string | null;
+  isHost: boolean;
+  isTest: boolean;
+  previewDay: string | null;
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The kind a token is for. Test players are separate from live ones, so a test login can't play for real. */
