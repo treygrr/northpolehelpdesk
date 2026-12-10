@@ -33,11 +33,14 @@ Needs Node 24+. With fnm, `cd` into this folder picks it up from `.node-version`
 
     npm install
     cp .env.example .env     # set HOST_PASSWORD; NPD_FAKE_TODAY picks the game day
-    npm run dev              # open http://localhost:5173
+    npm run dev:all          # both servers below; open http://localhost:5173
 
-`npm run dev` runs `netlify dev` (the server and a local Blobs store on :8888) and Vite (the page, with
-instant reloads, on :5173, forwarding `/api` to :8888). Nothing you do touches the live site. Delete
-`.netlify/blobs-serve` to start over with fresh data. Changes in `netlify/server/` restart the server.
+    npm run dev:be           # builds the page, then netlify dev: the server and a local Blobs store on :8888
+    npm run dev:fe           # Vite on :5173: the page with instant reloads, forwarding /api to :8888
+
+`npm run dev` is the same as `dev:all`. Run `dev:be` and `dev:fe` in separate terminals if you'd rather
+see their output apart. Nothing you do touches the live site. Delete `.netlify/blobs-serve` to start over
+with fresh data. Changes in `netlify/server/` restart the server.
 
     npm run lint             # ESLint (eslint.config.js): TypeScript and Vue rules, templates included
     npm run format           # Prettier (.prettierrc.json) rewrites every file; format:check only checks

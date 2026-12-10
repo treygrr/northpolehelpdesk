@@ -57,7 +57,7 @@ export default defineConfigWithVueTs(
   },
 
   {
-    files: ["netlify/server/**", "scripts/**", "test/**", "*.config.*"],
+    files: ["netlify/server/**", "test/**", "*.config.*"],
     languageOptions: { globals: globals.node },
   },
   { files: ["src/**"], languageOptions: { globals: globals.browser } },
