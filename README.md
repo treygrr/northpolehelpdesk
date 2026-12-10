@@ -17,6 +17,21 @@ If that command has expired, use the Netlify CLI instead:
     npx netlify-cli login
     npx netlify-cli deploy --prod --site e38fa825-6d13-44a4-b856-d10647e14871
 
+## Run it locally
+
+    npm install
+    cp .env.example .env     # set HOST_PASSWORD; NPD_FAKE_TODAY picks the game day
+    npm run dev              # http://localhost:8888
+
+`npm run dev` uses a local Blobs store, so nothing you do touches the live site.
+Delete `.netlify/blobs-serve` to start over with fresh data.
+
+    npm run typecheck        # TypeScript check of the API
+    npm test                 # API tests against an in-memory store
+    npm run check            # both
+
+TypeScript is pinned to 5.x: netlify-cli's dependencies break on TypeScript 7.
+
 ## Settings
 
 - `HOST_PASSWORD` (Netlify > Project configuration > Environment variables) is the

@@ -3,3 +3,8 @@
 
 [functions]
   node_bundler = "esbuild"
+
+# `npm run dev`: serves public/ and the API at http://localhost:8888 with a local Blobs store.
+[dev]
+  framework = "#static"
+  port = 8888

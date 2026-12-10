@@ -2,12 +2,20 @@
   "name": "north-pole-help-desk",
   "private": true,
   "type": "module",
+  "scripts": {
+    "dev": "netlify dev",
+    "typecheck": "tsc -p .",
+    "test": "node --test \"test/*.test.mjs\"",
+    "check": "npm run typecheck && npm test"
+  },
   "dependencies": {
     "@netlify/blobs": ">=8.1.0"
   },
   "devDependencies": {
     "@netlify/functions": ">=2.8.0",
     "@types/node": "^26.6.12",
-    "typescript": "^7.0.2"
+    "esbuild": "^0.28.2",
+    "netlify-cli": "^27.27.0",
+    "typescript": "^5.9.3"
   }
 }
