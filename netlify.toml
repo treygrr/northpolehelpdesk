@@ -1,10 +1,10 @@
 [build]
-  publish = "public"
+  command = "npm run build"
+  publish = "dist"
+# Node comes from .node-version (24): Netlify Server requires 24 or later.
+# The server itself is netlify/server/index.ts; its settings (path, scale) are exported there.
 
-[functions]
-  node_bundler = "esbuild"
-
-# `npm run dev`: serves public/ and the API at http://localhost:8888 with a local Blobs store.
+# `netlify dev` (run by `npm run dev`): serves dist/ and runs the server on :8888 with a local Blobs store.
 [dev]
   framework = "#static"
   port = 8888
