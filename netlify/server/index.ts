@@ -68,7 +68,11 @@ export default async function handleRequest(request: Request, context: Context):
   try {
     await ensureLoaded(context?.deploy?.context);
 
-    const route = new URL(request.url).pathname.replace(/^\/api\/?/, "");
+    const { pathname } = new URL(request.url);
+
+    if (!pathname.startsWith("/api/")) return appPage(pathname);
+
+    const route = pathname.slice("/api/".length);
 
     if (route === "ws") return connect(request);
 
@@ -93,6 +97,15 @@ export default async function handleRequest(request: Request, context: Context):
     console.error(error);
     return fail("Something went wrong on the server. Try again.", 500);
   }
+}
+
+/**
+ * Pages are the app's, not the server's. On Netlify, netlify.toml rewrites them to the app before they
+ * get here, but `netlify dev` hands them to the server. Send those to /#<page>: the app's router opens
+ * the page from there (old links looked like that).
+ */
+function appPage(pathname: string) {
+  return new Response(null, { status: 302, headers: { location: `/#${pathname.slice(1)}` } });
 }
 
 function connect(request: Request) {

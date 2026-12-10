@@ -14,10 +14,10 @@ import {
   toast,
   voteClose,
   voteOpen,
-} from "../lib/store";
-import { compress, hash, okSrc } from "../lib/util";
-import GameHead from "../components/GameHead.vue";
-import JoinGate from "../components/JoinGate.vue";
+} from "../../lib/store";
+import { compress, hash, okSrc } from "../../lib/util";
+import GameHead from "../../components/GameHead.vue";
+import JoinGate from "../../components/JoinGate.vue";
 
 const phase = computed(() => memePhase());
 const mineId = computed(() => myMemeId());

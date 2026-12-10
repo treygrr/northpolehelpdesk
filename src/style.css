@@ -1249,3 +1249,23 @@ button.sm {
 .strong {
   font-weight: 700;
 }
+
+/* Host panel section tabs */
+.subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 18px;
+}
+.subtabs a {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: inherit;
+}
+.subtabs a.router-link-active {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: #fff;
+}

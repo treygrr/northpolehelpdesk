@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { S, fmtD, name, opted } from "../lib/store";
-import GameHead from "../components/GameHead.vue";
-import JoinGate from "../components/JoinGate.vue";
+import { S, fmtD, name, opted } from "../../lib/store";
+import GameHead from "../../components/GameHead.vue";
+import JoinGate from "../../components/JoinGate.vue";
 
 const I = computed(() => S.infil);
 const alive = computed<string[]>(() => I.value.alive || []);

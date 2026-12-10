@@ -23,11 +23,11 @@ function queue(k: GameKey): [string, string] {
     <h3>Today's queue</h3>
     <p class="muted small">{{ when }}</p>
     <div class="queue">
-      <a v-for="g in GAMES" :key="g.k" class="qi" :href="`#${g.r}`">
+      <RouterLink v-for="g in GAMES" :key="g.k" class="qi" :to="`/${g.r}`">
         <span :class="['dot', queue(g.k)[1]]" />
         <b>{{ g.n }}</b>
         <span :class="['pill', { ok: queue(g.k)[1] === 'done' }]">{{ queue(g.k)[0] }}</span>
-      </a>
+      </RouterLink>
     </div>
   </div>
 </template>

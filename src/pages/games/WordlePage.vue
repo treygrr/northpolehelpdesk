@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { S, act, canPlay, day, myPlay, opted, toast } from "../lib/store";
-import { evalG } from "../lib/util";
-import GameHead from "../components/GameHead.vue";
-import JoinGate from "../components/JoinGate.vue";
-import NotYet from "../components/NotYet.vue";
+import { S, act, canPlay, day, myPlay, opted, toast } from "../../lib/store";
+import { evalG } from "../../lib/util";
+import GameHead from "../../components/GameHead.vue";
+import JoinGate from "../../components/JoinGate.vue";
+import NotYet from "../../components/NotYet.vue";
 
 // The server never sends today's word until you've finished; it sends the colours of your guesses instead.
 const d = computed(() => day());

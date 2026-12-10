@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { S, act, canPlay, codeSolvers, myPlay, name, toast } from "../lib/store";
-import GameHead from "../components/GameHead.vue";
-import JoinGate from "../components/JoinGate.vue";
+import { S, act, canPlay, codeSolvers, myPlay, name, toast } from "../../lib/store";
+import GameHead from "../../components/GameHead.vue";
+import JoinGate from "../../components/JoinGate.vue";
 
 interface Clue {
   text: string;

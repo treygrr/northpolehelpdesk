@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { S, act, canPlay, day, myPlay, toast } from "../lib/store";
-import { hash, seeded } from "../lib/util";
-import GameHead from "../components/GameHead.vue";
-import JoinGate from "../components/JoinGate.vue";
-import NotYet from "../components/NotYet.vue";
+import { S, act, canPlay, day, myPlay, toast } from "../../lib/store";
+import { hash, seeded } from "../../lib/util";
+import GameHead from "../../components/GameHead.vue";
+import JoinGate from "../../components/JoinGate.vue";
+import NotYet from "../../components/NotYet.vue";
 
 // Unsolved groups arrive without names or words; the server sends the leftover words separately.
 const d = computed(() => day());

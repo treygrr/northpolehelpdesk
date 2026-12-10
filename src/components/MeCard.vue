@@ -15,7 +15,7 @@ const n = computed(() => GAMES.filter((g) => opted(g.k)).length);
         <div class="px fs-22">You're not on the board yet</div>
         <div class="lbl">Sign up to start earning points, or log in if you already have.</div>
       </div>
-      <a class="btn" href="#join">Sign up or log in</a>
+      <RouterLink class="btn" to="/join">Sign up or log in</RouterLink>
     </template>
     <template v-else>
       <div>
@@ -30,7 +30,7 @@ const n = computed(() => GAMES.filter((g) => opted(g.k)).length);
         <div class="big">#{{ r ? r.rank : "–" }}</div>
         <div class="lbl">of {{ Object.keys(S.players).length }}</div>
       </div>
-      <a class="me-link" href="#mygames">My games ({{ n }} of 8)</a>
+      <RouterLink class="me-link" to="/mygames">My games ({{ n }} of 8)</RouterLink>
       <button type="button" class="ghost me-logout" @click="logout">Log out</button>
     </template>
   </div>

@@ -21,6 +21,15 @@ updates to every open page over a WebSocket.
     Functions API, so existing sign-ups carry over.
   - `types.ts` (every stored record), `schedule.ts` (dates), `auth.ts` (tokens, PINs), `input.ts`
     (reading posted values), `http.ts`, `hash.ts`, `seed.ts`.
+- `src/` (the page):
+  - `router.ts`: every page's URL (`/board`, `/wordle`, `/host/players`...). Each page is loaded the
+    first time it's visited, and old links like `/#wordle` still work.
+  - `pages/`: one file per page. `pages/games/` has one per game; `pages/host/` has one per host panel
+    section.
+  - `layouts/`: what game pages share (start date, results, how to play) and what host pages share
+    (login, section tabs).
+  - `components/` (pieces used on several pages) and `lib/` (game data, the live connection, helpers).
+  - A new page needs a rewrite in `netlify.toml` too: `npm test` fails until it has one.
 - The server runs as **one instance** (`scale: { max: 1 }` in `index.ts`). Each instance only reaches its
   own sockets, and Netlify Server has no way to broadcast between instances, so don't raise this.
 - Netlify Server is in Early Access and needs **Node 24 or later** (pinned in `.node-version`).

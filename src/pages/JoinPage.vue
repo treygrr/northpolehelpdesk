@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import { S, act, api, joined, setToken, toast } from "../lib/store";
 import { GAMES, type GameKey } from "../lib/games";
 import HowTo from "../components/HowTo.vue";
 
+const router = useRouter();
 const me = computed(() => (joined() ? S.players[S.me!] : null));
 const lock = computed(() => !!S.infil.dealt);
 const login = reactive({ name: "", pin: "" });
@@ -17,7 +19,7 @@ async function doLogin() {
     login.pin = "";
     setToken(d.token);
     toast("Welcome back!");
-    location.hash = "mygames";
+    router.push("/mygames");
   } catch (e) {
     toast((e as Error).message);
   }
@@ -49,7 +51,7 @@ async function save() {
     touched.value = false;
     setToken(d.token);
     toast(`Welcome to the games, ${n}!`);
-    location.hash = "mygames";
+    router.push("/mygames");
   } catch (e) {
     toast((e as Error).message);
   }

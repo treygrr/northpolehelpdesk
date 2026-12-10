@@ -5,8 +5,9 @@
  */
 
 import { reactive, ref } from "vue";
-import { GAMES, ROUTES, type GameKey } from "./games";
+import { GAMES, type GameKey } from "./games";
 import { fmtD, pDate, fmtShort, ymd } from "./util";
+import { router } from "../router";
 
 /**
  * Game data as the server sends it. Its shape is checked where it's used, so this is the one place the
@@ -96,7 +97,7 @@ export function startTest(day: string) {
   session.token = ls(tokenKey());
   toast(`Test mode: ${fmtD(day)}`);
   hello();
-  location.hash = "board";
+  void router.push("/board");
 }
 
 export function endTest() {
@@ -118,19 +119,6 @@ export function toast(m: string) {
 }
 
 export const offline = ref(false);
-
-/* ---------- route (hash) ---------- */
-const readRoute = () => {
-  const h = location.hash.slice(1);
-
-  return ROUTES.includes(h) ? h : "board";
-};
-
-export const route = ref(readRoute());
-
-addEventListener("hashchange", () => {
-  route.value = readRoute();
-});
 
 /* ---------- API ---------- */
 function headers(): Record<string, string> {

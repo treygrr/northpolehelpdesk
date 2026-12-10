@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
-import { S, act, canPlay, fmtD, myPlay, session, toast } from "../lib/store";
-import { okSrc } from "../lib/util";
-import GameHead from "../components/GameHead.vue";
-import JoinGate from "../components/JoinGate.vue";
-import NotYet from "../components/NotYet.vue";
+import { S, act, canPlay, fmtD, myPlay, session, toast } from "../../lib/store";
+import { okSrc } from "../../lib/util";
+import GameHead from "../../components/GameHead.vue";
+import JoinGate from "../../components/JoinGate.vue";
+import NotYet from "../../components/NotYet.vue";
 
 const t = computed(() => S.tunes[S.today]);
 const v = computed(() => myPlay().tune?.[S.today] || { tries: [] as string[] });

@@ -8,3 +8,72 @@
 [dev]
   framework = "#static"
   port = 8888
+
+
+# Every page has its own URL (src/router.ts), and each needs a rewrite to the app. Rewrites run before
+# Netlify Server, so a catch-all like /* would send /api/* to the app too: list the pages instead.
+# test/routes.test.mjs checks this list against the router.
+[[redirects]]
+  from = "/board"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/join"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/mygames"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/host"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/host/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/debate"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/memes"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/tune"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/wordle"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/connections"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/infiltration"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/code"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/ducks"
+  to = "/index.html"
+  status = 200

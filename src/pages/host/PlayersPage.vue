@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { S, act, name } from "../../lib/store";
 import { GAMES } from "../../lib/games";
-import ConfirmButton from "../ConfirmButton.vue";
+import ConfirmButton from "../../components/ConfirmButton.vue";
 
 const players = computed(() => Object.keys(S.players).sort((a, b) => name(a).localeCompare(name(b))));
 const gameCount = (id: string) => GAMES.filter((g) => S.players[id].games?.[g.k]).length;

@@ -15,7 +15,7 @@ const mine = computed(() => GAMES.filter((g) => opted(g.k) || sc.value[g.k]));
       <GameHead title="My games" />
       <div class="empty">
         <p>Log in or sign up to see your games.</p>
-        <a class="btn" href="#join">Sign up or log in</a>
+        <RouterLink class="btn" to="/join">Sign up or log in</RouterLink>
       </div>
     </template>
     <template v-else>
@@ -25,7 +25,7 @@ const mine = computed(() => GAMES.filter((g) => opted(g.k) || sc.value[g.k]));
       />
       <div class="grid2">
         <div class="mg">
-          <a v-for="g in mine" :key="g.k" class="mgr link" :href="`#${g.r}`">
+          <RouterLink v-for="g in mine" :key="g.k" class="mgr link" :to="`/${g.r}`">
             <div>
               <b>{{ g.n }}</b>
               <div v-if="opted(g.k) && status(g.k)[0]">
@@ -36,15 +36,15 @@ const mine = computed(() => GAMES.filter((g) => opted(g.k) || sc.value[g.k]));
             </div>
             <span class="tot">{{ sc[g.k] || 0 }}</span>
             <span class="small muted">pts</span>
-          </a>
+          </RouterLink>
           <div v-if="!mine.length" class="empty">
             You haven't picked any games yet.
-            <a href="#join">Pick some on Sign up</a>
+            <RouterLink to="/join">Pick some on Sign up</RouterLink>
             .
           </div>
           <p class="small muted">
             Want to change your games?
-            <a href="#join">Go to Sign up</a>
+            <RouterLink to="/join">Go to Sign up</RouterLink>
             .
           </p>
         </div>

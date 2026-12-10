@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { S, START, act, fmtD, name, pre } from "../../lib/store";
-import AgentAction from "./AgentAction.vue";
-import AgentTokens from "./AgentTokens.vue";
-import ConfirmButton from "../ConfirmButton.vue";
+import AgentAction from "../../components/host/AgentAction.vue";
+import AgentTokens from "../../components/host/AgentTokens.vue";
+import ConfirmButton from "../../components/ConfirmButton.vue";
 
 const infil = computed(() => S.infil);
 const secret = computed(() => S.secret || {});

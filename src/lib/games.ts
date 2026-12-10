@@ -51,8 +51,6 @@ export const POINTS: Record<GameKey, string> = {
   ducks: "1 per duckling, 5 for each golden duckling",
 };
 
-export const ROUTES = ["board", "join", "mygames", "host", ...GAMES.map((g) => g.r)];
-
 export const HOW: Record<GameKey, { when: string; pts: string; steps: string[] }> = {
   debate: {
     when: "A new question every weekday morning, December 14 to 17.",

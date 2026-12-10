@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { S, act, canPlay, day, fmtD, myPlay, name, opted } from "../lib/store";
-import GameHead from "../components/GameHead.vue";
-import JoinGate from "../components/JoinGate.vue";
-import NotYet from "../components/NotYet.vue";
+import { S, act, canPlay, day, fmtD, myPlay, name, opted } from "../../lib/store";
+import GameHead from "../../components/GameHead.vue";
+import JoinGate from "../../components/JoinGate.vue";
+import NotYet from "../../components/NotYet.vue";
 
 const d = computed(() => day()?.debate || null);
 const mine = computed(() => myPlay().debate?.[S.today]);

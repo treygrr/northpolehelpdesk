@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { S, act, canPlay, duckOwners, name, toast } from "../lib/store";
-import GameHead from "../components/GameHead.vue";
-import JoinGate from "../components/JoinGate.vue";
+import { S, act, canPlay, duckOwners, name, toast } from "../../lib/store";
+import GameHead from "../../components/GameHead.vue";
+import JoinGate from "../../components/JoinGate.vue";
 
 const found = computed(() => Object.values(duckOwners()));
 const mine = computed(() => found.value.filter((o) => o.id === S.me));

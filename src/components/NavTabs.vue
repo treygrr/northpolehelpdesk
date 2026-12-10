@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
-import { joined, opted, route, status } from "../lib/store";
+import { useRoute } from "vue-router";
+import { joined, opted, status } from "../lib/store";
 import { GAMES } from "../lib/games";
 
 const open = ref(false);
 const btn = ref<HTMLButtonElement>();
 const dd = ref<HTMLElement>();
-const cur = computed(() => GAMES.find((g) => g.r === route.value));
+const route = useRoute();
+const cur = computed(() => GAMES.find((g) => g.k === route.meta.game));
 const label = computed(() => (cur.value ? cur.value.n.replace(/^(The |Christmas |Festive )/, "") : "Games"));
 
 async function toggle(e: MouseEvent) {
@@ -30,8 +32,6 @@ const esc = (e: KeyboardEvent) => {
   }
 };
 
-const cp = (r: string) => (r === route.value ? "page" : undefined);
-
 onMounted(() => {
   document.addEventListener("click", outside);
   addEventListener("keydown", esc);
@@ -45,7 +45,7 @@ onBeforeUnmount(() => {
 
 <template>
   <nav class="tabs" aria-label="Games">
-    <a href="#board" :aria-current="cp('board')">Leaderboard</a>
+    <RouterLink to="/board">Leaderboard</RouterLink>
     <div ref="dd" class="dd">
       <button
         ref="btn"
@@ -62,7 +62,7 @@ onBeforeUnmount(() => {
         </svg>
       </button>
       <div v-if="open" id="gamesMenu" class="menu">
-        <a v-for="g in GAMES" :key="g.k" :href="`#${g.r}`" :aria-current="cp(g.r)" @click="open = false">
+        <RouterLink v-for="g in GAMES" :key="g.k" :to="`/${g.r}`" @click="open = false">
           <span>{{ g.n }}</span>
           <span
             v-if="joined() && opted(g.k) && status(g.k)[0]"
@@ -70,10 +70,10 @@ onBeforeUnmount(() => {
           >
             {{ status(g.k)[0] }}
           </span>
-        </a>
+        </RouterLink>
       </div>
     </div>
-    <a href="#mygames" :aria-current="cp('mygames')">My games</a>
-    <a class="signup" href="#join" :aria-current="cp('join')">Sign up</a>
+    <RouterLink to="/mygames">My games</RouterLink>
+    <RouterLink class="signup" to="/join">Sign up</RouterLink>
   </nav>
 </template>
