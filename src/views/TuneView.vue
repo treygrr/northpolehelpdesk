@@ -19,46 +19,57 @@ const ring = ref<SVGCircleElement>();
 let audio: HTMLAudioElement | null = null,
   audioSrc = "",
   stopT: ReturnType<typeof setTimeout> | undefined;
+
 function resetRing() {
   const r = ring.value;
+
   if (r) {
     r.style.transition = "none";
     r.style.strokeDashoffset = "289";
   }
 }
+
 async function play() {
   const tune = t.value;
+
   if (!tune || !okSrc(tune.src)) return;
+
   if (!audio || audioSrc !== tune.src) {
     let src = tune.src;
+
     if (session.test) {
       // In test mode a future day's clip needs the host headers, so fetch it rather than linking it.
       try {
         const r = await fetch(tune.src, {
           headers: { "x-host": session.host || "", "x-preview-date": session.test },
         });
+
         src = URL.createObjectURL(await r.blob());
       } catch {
         toast("Could not load the clip");
         return;
       }
     }
+
     audio = new Audio(src);
     audio.preload = "auto";
     audioSrc = tune.src;
   }
+
   const a = audio;
   const go = () => {
     a.currentTime = Number(tune.start) || 0;
     a.play()
       .then(() => {
         const r = ring.value;
+
         if (r) {
           resetRing();
           r.getBoundingClientRect();
           r.style.transition = "stroke-dashoffset 3s linear";
           r.style.strokeDashoffset = "0";
         }
+
         clearTimeout(stopT);
         stopT = setTimeout(() => {
           a.pause();
@@ -67,28 +78,37 @@ async function play() {
       })
       .catch(() => toast("Your browser blocked the audio. Tap Play again."));
   };
+
   if (a.readyState >= 1) go();
   else {
     a.addEventListener("loadedmetadata", go, { once: true });
     a.load();
   }
 }
+
+async function submit() {
+  const g = guess.value.trim();
+
+  if (!g || !canPlay()) return;
+
+  const d = await act("tune-guess", { guess: g });
+
+  if (!d) return;
+
+  guess.value = "";
+
+  const r = d.plays.tune[S.today];
+
+  if (r.correct) toast("You got it!");
+  else toast(r.tries.length >= 3 ? "Out of guesses" : "Not quite");
+}
+
 onBeforeUnmount(() => {
   clearTimeout(stopT);
   audio?.pause();
 });
-
-async function submit() {
-  const g = guess.value.trim();
-  if (!g || !canPlay()) return;
-  const d = await act("tune-guess", { guess: g });
-  if (!d) return;
-  guess.value = "";
-  const r = d.plays.tune[S.today];
-  if (r.correct) toast("You got it!");
-  else toast(r.tries.length >= 3 ? "Out of guesses" : "Not quite");
-}
 </script>
+
 <template>
   <GameHead
     title="Name That Christmas Tune"

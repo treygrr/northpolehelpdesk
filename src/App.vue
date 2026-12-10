@@ -38,12 +38,15 @@ const page = computed(() => PAGES[route.value as keyof typeof PAGES]);
 // Before the games start, game pages show only the start date. After they end, only Meme Wars stays open (for results).
 const gameState = computed(() => {
   if (!game.value) return "";
+
   if (pre()) return "pre";
+
   return over() && game.value.k !== "memes" ? "over" : "open";
 });
 
 watch(route, () => {
   const t = document.querySelector<HTMLElement>(".tabs");
+
   if (t) scrollTo({ top: t.offsetTop, behavior: "auto" });
 });
 </script>

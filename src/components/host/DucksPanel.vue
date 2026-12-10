@@ -15,7 +15,9 @@ function save() {
   const codes = (text: string) => lines(text).filter((x) => nCode(x));
   const regular = codes(form.regular);
   const golden = codes(form.golden);
+
   if (!regular.length && !golden.length) return toast("Add some duckling codes");
+
   act(
     "host/settings",
     { ducks: { regular, golden } },

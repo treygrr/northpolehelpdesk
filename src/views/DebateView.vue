@@ -4,6 +4,7 @@ import { S, act, canPlay, day, fmtD, myPlay, name, opted } from "../lib/store";
 import GameHead from "../components/GameHead.vue";
 import JoinGate from "../components/JoinGate.vue";
 import NotYet from "../components/NotYet.vue";
+
 const d = computed(() => day()?.debate || null);
 const mine = computed(() => myPlay().debate?.[S.today]);
 const side = (k: "a" | "b") =>
@@ -19,11 +20,15 @@ const past = computed(() =>
     .map((x) => {
       let a = 0,
         b = 0;
+
       for (const p of Object.values(S.plays)) {
         const z = p.debate?.[x];
+
         if (z === "a") a++;
+
         if (z === "b") b++;
       }
+
       return { date: x, q: S.days[x].debate, a, b };
     }),
 );
@@ -31,6 +36,7 @@ const vote = (k: "a" | "b") => {
   if (canPlay()) act("play", { debate: k });
 };
 </script>
+
 <template>
   <GameHead
     title="Christmas Debate"

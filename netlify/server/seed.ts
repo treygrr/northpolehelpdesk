@@ -1,7 +1,7 @@
 // Starting content, written to storage once on first use.
-import type { Json } from "./data.ts";
+import type { Day, Settings } from "./types.ts";
 
-export const SEED_DAYS: Record<string, Json> = {
+export const SEED_DAYS: Record<string, Day> = {
   "2026-12-14": {
     debate: {
       a: "Yes",
@@ -108,7 +108,7 @@ export const SEED_DAYS: Record<string, Json> = {
   },
 };
 
-export const SEED_SETTINGS = {
+export const SEED_SETTINGS: Settings = {
   voteOpen: "2026-12-15",
   voteClose: "2026-12-16",
   start: "2026-12-14",

@@ -4,17 +4,18 @@ import { act, endTest, fmtD, session, startTest, toast } from "../lib/store";
 import ConfirmButton from "./ConfirmButton.vue";
 
 const day = ref(session.test || "");
+
+function exit() {
+  endTest();
+  toast("Back to the real games");
+}
+
 watch(
   () => session.test,
   (d) => {
     if (d) day.value = d;
   },
 );
-
-function exit() {
-  endTest();
-  toast("Back to the real games");
-}
 </script>
 
 <template>

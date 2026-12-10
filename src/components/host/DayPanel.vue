@@ -10,6 +10,7 @@ const form = follow(
   () => {
     const d = S.days[date.value] || {};
     const groups = d.conn || [];
+
     return {
       question: d.debate?.q || "",
       sideA: d.debate?.a || "",
@@ -37,16 +38,21 @@ function save() {
   if (form.question.trim()) {
     doc.debate = { q: form.question.trim(), a: form.sideA.trim() || "Yes", b: form.sideB.trim() || "No" };
   }
+
   if (word) {
     if (word.length < 4) return toast("Word needs 4 to 7 letters");
+
     doc.word = word;
   }
+
   if (conn.some((g) => g.name || g.words.length)) {
     if (!conn.every((g) => g.name && g.words.length === 4)) {
       return toast("Each group needs a name and exactly 4 words");
     }
+
     doc.conn = conn;
   }
+
   act("host/day", { date: date.value, doc }, `Saved ${fmtD(date.value)}`);
 }
 </script>

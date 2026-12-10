@@ -12,13 +12,19 @@ const enlisted = computed(() => Object.values(S.players).filter((p) => p.games?.
 const tags = computed(() => Object.entries<number>(I.value.tags || {}).sort((a, b) => b[1] - a[1]));
 const stage = computed(() => {
   if (!I.value.dealt) return "waiting";
+
   if (!opted("infil") && !(m.value && (m.value.target || m.value.out))) return "closed";
+
   if (I.value.winner) return "winner";
+
   if (m.value?.out || !alive.value.includes(S.me!)) return "out";
+
   if (m.value?.target) return "active";
+
   return "loading";
 });
 </script>
+
 <template>
   <GameHead
     title="The Festive Infiltration Protocol"

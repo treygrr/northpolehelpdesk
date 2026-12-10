@@ -9,20 +9,11 @@ const lock = computed(() => !!S.infil.dealt);
 const login = reactive({ name: "", pin: "" });
 const form = reactive({ name: "", pin: "", games: {} as Record<GameKey, boolean> });
 const touched = ref(false);
-// Fill the form from the player's saved choices, unless they've started editing it.
-watch(
-  () => JSON.stringify(me.value || null),
-  () => {
-    if (touched.value) return;
-    form.name = me.value?.name || "";
-    for (const g of GAMES) form.games[g.k] = !!me.value?.games?.[g.k];
-  },
-  { immediate: true },
-);
 
 async function doLogin() {
   try {
     const d = await api("login", { name: login.name.trim(), pin: login.pin.trim() });
+
     login.pin = "";
     setToken(d.token);
     toast("Welcome back!");
@@ -31,22 +22,29 @@ async function doLogin() {
     toast((e as Error).message);
   }
 }
+
 async function save() {
   const n = form.name.trim().slice(0, 40);
+
   if (!n) {
     toast("Enter your name");
     return;
   }
+
   if (me.value) {
     if (await act("me", { name: n, games: form.games }, "Your games are saved")) touched.value = false;
+
     return;
   }
+
   if (!/^\d{4}$/.test(form.pin.trim())) {
     toast("Choose a 4-digit PIN");
     return;
   }
+
   try {
     const d = await api("signup", { name: n, pin: form.pin.trim(), games: form.games });
+
     form.pin = "";
     touched.value = false;
     setToken(d.token);
@@ -56,13 +54,28 @@ async function save() {
     toast((e as Error).message);
   }
 }
+
 function all() {
   touched.value = true;
   for (const g of GAMES) if (!(g.k === "infil" && lock.value)) form.games[g.k] = true;
 }
+
 const jump = (k: string) =>
   document.getElementById(`hj-${k}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+// Fill the form from the player's saved choices, unless they've started editing it.
+watch(
+  () => JSON.stringify(me.value || null),
+  () => {
+    if (touched.value) return;
+
+    form.name = me.value?.name || "";
+    for (const g of GAMES) form.games[g.k] = !!me.value?.games?.[g.k];
+  },
+  { immediate: true },
+);
 </script>
+
 <template>
   <div class="wrap">
     <div class="head">

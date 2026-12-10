@@ -20,15 +20,19 @@ const fileInput = ref<HTMLInputElement>();
 async function save() {
   const file = fileInput.value?.files?.[0];
   const fd = new FormData();
+
   fd.append("date", props.date);
   fd.append("start", String(form.start || 0));
   fd.append("hint", form.hint.trim());
   fd.append("answers", form.answers);
+
   if (file) {
     if (file.size > MAX_BYTES) return toast("That file is too large. Trim the clip to under 4 MB.");
+
     fd.append("file", file, file.name);
     toast("Uploading clip…");
   }
+
   if ((await act("host/tune", fd, "Tune saved")) && fileInput.value) fileInput.value.value = "";
 }
 </script>

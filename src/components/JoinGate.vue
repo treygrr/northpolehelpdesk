@@ -2,15 +2,19 @@
 // Shows the game only to signed-in players who opted into it.
 import { S, act, opted } from "../lib/store";
 import type { GameKey } from "../lib/games";
+
 const props = defineProps<{ game: GameKey }>();
+
 function optIn() {
   if (!S.me || !S.players[S.me]) {
     location.hash = "join";
     return;
   }
+
   act("me", { games: { ...S.players[S.me].games, [props.game]: true } }, "You're in!");
 }
 </script>
+
 <template>
   <div v-if="!S.me" class="empty">
     <p>Log in or sign up to play. You can still look around.</p>

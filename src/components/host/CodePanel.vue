@@ -6,6 +6,7 @@ interface Clue {
   text: string;
   on?: string;
 }
+
 // A clue line may start with "2026-12-10 |" to hold it back until that day.
 const DATED = /^(\d{4}-\d{2}-\d{2})\s*\|\s*(.*)$/;
 
@@ -20,10 +21,12 @@ const form = follow(
 async function save() {
   const clues: Clue[] = lines(form.clues).map((l) => {
     const m = l.match(DATED);
+
     return m ? { on: m[1], text: m[2] } : { text: l };
   });
   const password = form.password.trim();
   const saved = await act("host/settings", password ? { clues, password } : { clues }, "Code game saved");
+
   if (saved) form.password = "";
 }
 </script>

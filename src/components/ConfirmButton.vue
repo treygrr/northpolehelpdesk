@@ -3,6 +3,7 @@
 import { ref } from "vue";
 
 defineProps<{ confirmText: string }>();
+
 const emit = defineEmits<{ confirm: [] }>();
 const armed = ref(false);
 
@@ -11,6 +12,7 @@ function click() {
     armed.value = true;
     return;
   }
+
   armed.value = false;
   emit("confirm");
 }

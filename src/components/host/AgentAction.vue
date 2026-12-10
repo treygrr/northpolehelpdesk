@@ -5,6 +5,7 @@ import { act, name } from "../../lib/store";
 
 const props = defineProps<{ id: string; label: string; route: string; done: string; chain: string[] }>();
 const agent = ref("");
+
 // Keep a valid choice as agents drop out.
 watch(
   () => props.chain,

@@ -8,6 +8,7 @@ const password = ref("");
 async function unlock() {
   try {
     const d = await api("host/login", { password: password.value });
+
     setHost(d.hostToken);
     toast("Host panel unlocked");
   } catch (e) {

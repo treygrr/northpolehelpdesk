@@ -17,7 +17,9 @@ const shown = computed(() =>
 const seed = ref(0);
 const resultText = computed(() => {
   const n = found.value.length;
+
   if (n < 4) return `${n} of 4 groups. +${n}`;
+
   return v.value.mistakes ? "All four groups! +4" : "Perfect game! +5";
 });
 const sel = ref<string[]>([]);
@@ -34,15 +36,22 @@ const toggle = (w: string) => {
   if (sel.value.includes(w)) sel.value = sel.value.filter((x) => x !== w);
   else if (sel.value.length < 4) sel.value = [...sel.value, w];
 };
+
 async function submit() {
   if (!canPlay()) return;
+
   const r = await act("play", { conn: { words: [...sel.value] } });
+
   if (!r) return;
+
   sel.value = [];
+
   const messages: Record<string, string> = { hit: `Nice! ${r.group}`, one: "One away…" };
+
   toast(messages[r.result] || "Not a group");
 }
 </script>
+
 <template>
   <GameHead
     title="Christmas Connections"

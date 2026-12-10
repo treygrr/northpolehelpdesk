@@ -3,31 +3,39 @@ import { computed, ref } from "vue";
 import { S, act, canPlay, duckOwners, name, toast } from "../lib/store";
 import GameHead from "../components/GameHead.vue";
 import JoinGate from "../components/JoinGate.vue";
+
 const found = computed(() => Object.values(duckOwners()));
 const mine = computed(() => found.value.filter((o) => o.id === S.me));
 const goldN = computed(() => found.value.filter((o) => o.gold).length);
 const goldText = computed(() => {
   if (S.cfg.goldTotal > 1) return `${goldN.value} of ${S.cfg.goldTotal} golden ducklings found.`;
+
   return goldN.value
     ? "Santa's golden duckling has been found."
     : "Santa's golden duckling is still out there.";
 });
 const board = computed(() => {
   const by: Record<string, number> = {};
+
   found.value.forEach((o) => (by[o.id] = (by[o.id] || 0) + (o.gold ? 5 : 1)));
   return Object.entries(by).sort((a, b) => b[1] - a[1]);
 });
 const code = ref("");
+
 async function claim() {
   const c = code.value.trim();
+
   if (!c || !canPlay()) return;
+
   const d = await act("duck-claim", { code: c });
+
   if (d) {
     toast(d.gold ? "THE GOLDEN DUCKLING! +5. Turn it in to Lexi." : "Quack! +1. Turn it in to Lexi.");
     code.value = "";
   }
 }
 </script>
+
 <template>
   <GameHead
     title="Santa's Lost Ducklings"

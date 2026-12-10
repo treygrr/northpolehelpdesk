@@ -63,7 +63,7 @@ const nextInChain = (i: number) => chain.value[(i + 1) % chain.value.length];
           <li v-for="(id, i) in chain" :key="id">
             {{ name(id) }}
             <template v-if="secret.codes?.[id]">({{ secret.codes[id] }})</template>
-            → {{ name(nextInChain(i)) }}: {{ secret.m?.[id] || "" }}
+            → {{ name(nextInChain(i)) }}: {{ secret.missions?.[id] || "" }}
           </li>
         </ol>
       </details>

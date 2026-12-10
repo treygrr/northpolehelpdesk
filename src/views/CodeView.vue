@@ -8,17 +8,23 @@ interface Clue {
   text: string;
   on?: string;
 }
+
 const clues = computed(() => (S.cfg.clues || []).filter((c: Clue) => !c.on || c.on <= S.today));
 const p = computed(() => myPlay().code || {});
 const sol = computed(() => codeSolvers());
 const guess = ref("");
+
 async function submit() {
   const g = guess.value.trim();
+
   if (!g || !canPlay()) return;
+
   const d = await act("code-guess", { guess: g });
+
   if (d) toast(d.correct ? "Access granted! Code cracked." : "Access denied. Keep hunting.");
 }
 </script>
+
 <template>
   <GameHead
     title="Missing Christmas Code"

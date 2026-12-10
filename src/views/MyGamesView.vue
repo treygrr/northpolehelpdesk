@@ -3,10 +3,12 @@ import { computed } from "vue";
 import { S, joined, opted, ranked, status } from "../lib/store";
 import { GAMES } from "../lib/games";
 import GameHead from "../components/GameHead.vue";
+
 const r = computed(() => ranked().find((x) => x.id === S.me));
 const sc = computed<Record<string, number>>(() => (r.value ? r.value.s : {}) as Record<string, number>);
 const mine = computed(() => GAMES.filter((g) => opted(g.k) || sc.value[g.k]));
 </script>
+
 <template>
   <div class="wrap">
     <template v-if="!joined()">

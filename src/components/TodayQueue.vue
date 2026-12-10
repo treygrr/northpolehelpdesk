@@ -5,12 +5,15 @@ import { GAMES, type GameKey } from "../lib/games";
 
 const when = computed(() => {
   if (over()) return "The games are over.";
+
   if (pre()) return `All games start ${fmtD(START())}. Sign up now to be ready.`;
+
   return fmtD(S.today);
 });
 
 function queue(k: GameKey): [string, string] {
   if (!joined()) return ["Sign up to play", ""];
+
   return opted(k) ? status(k) : ["Not joined", ""];
 }
 </script>

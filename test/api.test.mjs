@@ -1,17 +1,23 @@
-// Runs the real server (netlify/server/index.ts) against in-memory fakes of Blobs and Netlify Server.
-// `npm test`. The tests share one store and run in order, like a short game.
+/*
+ * Runs the real server (netlify/server/index.ts) against in-memory fakes of Blobs and Netlify Server.
+ * `npm test`. The tests share one store and run in order, like a short game.
+ */
+
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+
 process.env.NPD_FAKE_TODAY = "2026-12-14";
 process.env.HOST_PASSWORD = "test-host";
 
 let handler, calls;
+
 before(async () => {
   const out = here("./.build/server.mjs");
+
   await build({
     entryPoints: [here("../netlify/server/index.ts")],
     bundle: true,
@@ -26,24 +32,33 @@ before(async () => {
 });
 
 const ctx = { deploy: { context: "production" } };
+
 async function call(path, { body, headers = {}, form } = {}) {
   const init = { method: body || form ? "POST" : "GET", headers: { ...headers } };
+
   if (form) init.body = form;
   else if (body) {
     init.headers["content-type"] = "application/json";
     init.body = JSON.stringify(body);
   }
+
   const r = await handler(new Request(`http://local/api/${path}`, init), ctx);
+
   return { status: r.status, data: await r.json().catch(() => null) };
 }
+
 const as = (token) => ({ authorization: `Bearer ${token}` });
 const settle = () => new Promise((r) => setTimeout(r, 120)); // pushes are batched for 50 ms
+
 async function socket(hello) {
   await handler(new Request("http://local/api/ws", { headers: { upgrade: "websocket" } }), ctx);
+
   const s = globalThis.__sockets.at(-1);
+
   await s.say({ t: "hello", ...hello });
   return s;
 }
+
 const idOf = (state, nm) => Object.keys(state.players).find((id) => state.players[id].name === nm);
 const T = {};
 
@@ -52,9 +67,11 @@ test("sign up, log in, wrong PIN, host login", async () => {
     const r = await call("signup", {
       body: { name, pin: "1234", games: { wordle: true, conn: true, memes: true, debate: true } },
     });
+
     assert.equal(r.status, 200);
     T[name] = r.data.token;
   }
+
   assert.equal(
     (await call("signup", { body: { name: "ann", pin: "1111" } })).status,
     400,
@@ -70,7 +87,9 @@ test("a socket gets its own state, and a push when someone plays", async () => {
   T.annWs = await socket({ token: T.Ann });
   T.bobWs = await socket({ token: T.Bob });
   assert.equal(T.bobWs.last().players[T.bobWs.last().me].name, "Bob");
+
   const before = T.bobWs.sent.length;
+
   await call("play", { body: { debate: "a" }, headers: as(T.Ann) });
   await settle();
   assert.equal(T.bobWs.sent.length, before + 1, "Bob was told");
@@ -79,6 +98,7 @@ test("a socket gets its own state, and a push when someone plays", async () => {
 
 test("a change nobody can see sends nothing", async () => {
   const n = T.bobWs.sent.length;
+
   await call("login", { body: { name: "Cy", pin: "0000" } }); // failed login: not part of anyone's state
   await settle();
   assert.equal(T.bobWs.sent.length, n);
@@ -86,13 +106,16 @@ test("a change nobody can see sends nothing", async () => {
 
 test("Wordle: colours from the server, word only once finished, never to others", async () => {
   let r = await call("play", { body: { wordle: { guess: "CAROB" } }, headers: as(T.Ann) });
+
   assert.deepEqual(r.data.day.marks, [["g", "g", "g", "g", "x"]]);
   assert.equal(r.data.day.word, undefined);
   r = await call("play", { body: { wordle: { guess: "CAROL" } }, headers: as(T.Ann) });
   assert.equal(r.data.day.word, "CAROL");
   await settle();
   assert.equal(T.annWs.last().days["2026-12-14"].word, "CAROL", "Ann's push includes the word");
+
   const bob = T.bobWs.last();
+
   assert.ok(!JSON.stringify(bob).includes("CAROL"), "the word leaked to Bob");
   assert.deepEqual(bob.plays[idOf(bob, "Ann")].wordle["2026-12-14"].guesses, ["", ""]);
 });
@@ -102,6 +125,7 @@ test("Connections: only found groups are shown", async () => {
     body: { conn: { words: ["DASHER", "COMET", "CUPID", "BLITZEN"] } },
     headers: as(T.Ann),
   });
+
   assert.equal(r.data.result, "hit");
   assert.deepEqual(
     r.data.day.conn.map((g) => g.name),
@@ -115,11 +139,14 @@ test("Connections: only found groups are shown", async () => {
 test("memes: hidden while submitting, anonymous while voting, named after", async () => {
   for (const who of ["Ann", "Bob"]) {
     const form = new FormData();
+
     form.append("file", new File([new Uint8Array([137, 80, 78, 71])], "m.png", { type: "image/png" }));
     form.append("caption", `${who}'s meme`);
     assert.equal((await call("meme", { form, headers: as(T[who]) })).status, 200);
   }
+
   let bob = (await call("state", { headers: as(T.Bob) })).data;
+
   assert.deepEqual(
     Object.values(bob.memes).map((m) => m.caption),
     ["Bob's meme"],
@@ -129,13 +156,17 @@ test("memes: hidden while submitting, anonymous while voting, named after", asyn
 
   process.env.NPD_FAKE_TODAY = "2026-12-15"; // voting
   bob = (await call("state", { headers: as(T.Bob) })).data;
+
   const keys = Object.keys(bob.memes);
+
   assert.equal(keys.length, 2);
   assert.ok(
     keys.every((k) => !bob.players[k]),
     "meme keys must not be player ids",
   );
+
   const annsMeme = keys.find((k) => !bob.memes[k].mine);
+
   assert.equal(
     (await call("play", { body: { memeVote: keys.find((k) => bob.memes[k].mine) }, headers: as(T.Bob) }))
       .status,
@@ -143,17 +174,22 @@ test("memes: hidden while submitting, anonymous while voting, named after", asyn
     "no voting for yourself",
   );
   assert.equal((await call("play", { body: { memeVote: annsMeme }, headers: as(T.Bob) })).status, 200);
+
   const cy = (await call("state", { headers: as(T.Cy) })).data;
+
   assert.equal(cy.plays[idOf(cy, "Bob")].memeVote, "hidden", "who Bob voted for is secret");
 
   process.env.NPD_FAKE_TODAY = "2026-12-17"; // results
+
   const after = (await call("state", { headers: as(T.Cy) })).data;
+
   assert.equal(after.plays[idOf(after, "Bob")].memeVote, idOf(after, "Ann"));
   process.env.NPD_FAKE_TODAY = "2026-12-14";
 });
 
 test("hosts still see everything", async () => {
   const { data } = await call("state", { headers: { "x-host": T.host } });
+
   assert.equal(data.days["2026-12-14"].word, "CAROL");
   assert.ok("2026-12-15" in data.days);
   assert.equal(Object.keys(data.memes).length, 2);
@@ -162,7 +198,152 @@ test("hosts still see everything", async () => {
 test("writes reach Blobs, so a restart keeps them", async () => {
   const db = globalThis.__blobDb;
   const ann = [...db.keys()].find((k) => k.startsWith("p/") && JSON.parse(db.get(k).d).name === "Ann");
+
   assert.ok(ann, "Ann's player record is stored");
   assert.ok(db.has(`y/${ann.slice(2)}`), "Ann's plays are stored");
   assert.ok(calls.n > 0);
+});
+
+const asHost = () => ({ "x-host": T.host });
+const tokenFor = (state, id) => T[state.players[id].name];
+
+test("Infiltration: deal, a completed mission, a call-out, a winner", async () => {
+  for (const name of ["Ann", "Bob", "Cy"]) {
+    const update = await call("me", { body: { games: { infil: true, wordle: true } }, headers: as(T[name]) });
+
+    assert.equal(update.status, 200);
+  }
+
+  assert.equal((await call("host/deal", { body: {}, headers: asHost() })).data.agents, 3);
+
+  const dealt = (await call("state", { headers: asHost() })).data;
+  const [first, second, third] = dealt.secret.chain;
+  const missionOf = async (id) => (await call("state", { headers: as(tokenFor(dealt, id)) })).data.mission;
+
+  assert.equal((await missionOf(first)).target, second, "each agent hunts the next in the chain");
+  assert.ok(dealt.secret.codes[first], "every agent gets a codename");
+
+  // first completes their mission on second: second is out, first takes over second's target and mission.
+  const tagged = await call("host/tag", { body: { agent: first }, headers: asHost() });
+
+  assert.deepEqual([tagged.data.credit, tagged.data.out], [first, second]);
+  assert.equal((await missionOf(second)).out, true);
+
+  const takeover = await missionOf(first);
+
+  assert.equal(takeover.target, third);
+  assert.equal(takeover.mission, dealt.secret.missions[second]);
+
+  // third is caught by their target (first): third is out and first wins.
+  await call("host/callout", { body: { agent: third }, headers: asHost() });
+
+  const after = (await call("state", { headers: asHost() })).data;
+
+  assert.equal(after.infil.winner, first);
+  assert.equal(after.infil.tags[first], 2);
+  assert.equal((await missionOf(first)).won, true);
+  assert.equal((await call("host/tag", { body: { agent: first }, headers: asHost() })).status, 400);
+
+  // Nobody joins once missions are dealt.
+  const late = await call("signup", { body: { name: "Dee", pin: "1234", games: { infil: true } } });
+  const withDee = (await call("state", { headers: asHost() })).data;
+
+  assert.equal(withDee.players[late.data.id].games.infil, false);
+  assert.equal(
+    (await call("host/remove-player", { body: { id: late.data.id }, headers: asHost() })).status,
+    200,
+  );
+  assert.ok(!(await call("state", { headers: asHost() })).data.players[late.data.id]);
+});
+
+test("ducklings, the code game and clues", async () => {
+  const saved = await call("host/settings", {
+    body: {
+      ducks: { regular: ["quack-01"], golden: ["GOLD 1"] },
+      password: "Snow Globe",
+      clues: [{ text: "Out now" }, { text: "Not yet", on: "2026-12-16" }],
+    },
+    headers: asHost(),
+  });
+
+  assert.equal(saved.status, 200);
+  assert.equal(
+    (await call("duck-claim", { body: { code: "QUACK01" }, headers: as(T.Ann) })).data.gold,
+    false,
+  );
+
+  const taken = await call("duck-claim", { body: { code: "quack-01" }, headers: as(T.Bob) });
+
+  assert.equal(taken.data.error, "Another hunter got that duckling first");
+  assert.equal((await call("duck-claim", { body: { code: "gold-1" }, headers: as(T.Bob) })).data.gold, true);
+
+  assert.equal(
+    (await call("code-guess", { body: { guess: "wrong" }, headers: as(T.Bob) })).data.correct,
+    false,
+  );
+
+  const solved = await call("code-guess", { body: { guess: "snowglobe" }, headers: as(T.Bob) });
+
+  assert.equal(solved.data.correct, true);
+  assert.equal(solved.data.plays.code.tries, 2);
+
+  const cy = (await call("state", { headers: as(T.Cy) })).data;
+
+  assert.deepEqual(
+    cy.cfg.clues.map((clue) => clue.text),
+    ["Out now"],
+    "clues wait for their day",
+  );
+  assert.deepEqual([cy.cfg.duckTotal, cy.cfg.goldTotal, cy.cfg.duckCodes], [2, 1, undefined]);
+  assert.ok(!JSON.stringify(cy).includes("QUACK"), "duckling codes stay with the hosts");
+});
+
+test("Name That Tune: answers stay on the server", async () => {
+  const form = new FormData();
+
+  form.append("file", new File([new Uint8Array([1, 2, 3])], "clip.mp3", { type: "audio/mpeg" }));
+  form.append("date", "2026-12-14");
+  form.append("start", "5");
+  form.append("answers", "Jingle Bell Rock\n");
+  assert.equal((await call("host/tune", { form, headers: asHost() })).status, 200);
+
+  const right = await call("tune-guess", { body: { guess: "jingle-bell ROCK!" }, headers: as(T.Ann) });
+
+  assert.equal(right.data.plays.tune["2026-12-14"].correct, true);
+  for (const guess of ["Silent Night", "Let It Snow", "Frosty"]) {
+    await call("tune-guess", { body: { guess }, headers: as(T.Bob) });
+  }
+
+  assert.equal(
+    (await call("tune-guess", { body: { guess: "Jingle Bell Rock" }, headers: as(T.Bob) })).status,
+    400,
+  );
+
+  const cy = (await call("state", { headers: as(T.Cy) })).data;
+
+  assert.equal(cy.tunes["2026-12-14"].answers, undefined);
+  assert.deepEqual((await call("state", { headers: asHost() })).data.tunes["2026-12-14"].answers, [
+    "Jingle Bell Rock",
+  ]);
+  assert.equal((await call("media/tune-2026-12-14")).status, 200);
+});
+
+test("test mode keeps its players apart from the live games", async () => {
+  const testing = { ...asHost(), "x-preview-date": "2026-12-15" };
+  const tess = await call("signup", { body: { name: "Tess", pin: "1111" }, headers: testing });
+  const inTest = (await call("state", { headers: { ...testing, ...as(tess.data.token) } })).data;
+
+  assert.equal(inTest.today, "2026-12-15");
+  assert.equal(inTest.me, tess.data.id);
+
+  const live = (await call("state", { headers: as(tess.data.token) })).data;
+
+  assert.equal(live.me, null, "a test login doesn't work in the live games");
+  assert.ok(!live.players[tess.data.id]);
+  assert.ok((await call("host/test-reset", { body: {}, headers: testing })).data.removed > 0);
+});
+
+test("five wrong PINs lock the name for a while", async () => {
+  for (let i = 0; i < 4; i++) await call("login", { body: { name: "Cy", pin: "0000" } }); // one wrong earlier
+  assert.equal((await call("login", { body: { name: "Cy", pin: "1234" } })).status, 429);
 });

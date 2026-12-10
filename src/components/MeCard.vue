@@ -2,9 +2,11 @@
 import { computed } from "vue";
 import { S, joined, logout, name, opted, ranked } from "../lib/store";
 import { GAMES } from "../lib/games";
+
 const r = computed(() => ranked().find((x) => x.id === S.me));
 const n = computed(() => GAMES.filter((g) => opted(g.k)).length);
 </script>
+
 <template>
   <div class="me">
     <span v-if="!S.live" class="lbl">Connecting to the game server…</span>

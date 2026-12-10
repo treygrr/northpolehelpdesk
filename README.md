@@ -6,13 +6,19 @@ updates to every open page over a WebSocket.
 
 ## How it fits together
 
-- `netlify/server/index.ts`: the API under `/api/*`, plus the WebSocket at `/api/ws`. When anything
-  changes, every connected page is sent its own copy of the game state. Pages that can't hold a socket
-  fall back to polling `/api/state` every 15 seconds.
-- `netlify/server/data.ts`: game data in memory, written through to Blobs. Same storage keys as the old
-  Functions API, so existing sign-ups carry over.
-- `netlify/server/rules.ts`: game rules and what each person may see (no Wordle word or Connections
-  groups until you've finished, other players' guesses hidden, memes anonymous while voting).
+- `netlify/server/` (in reading order):
+  - `index.ts`: the entry point. It sends each request to its route: the route tables there list every
+    action and who may call it.
+  - `routes/accounts.ts`, `routes/games.ts` and `routes/host.ts`: what each action does.
+  - `infiltration.ts`: the Infiltration Protocol chain (dealing, missions, call-outs).
+  - `view.ts`: what each person may see. Nobody gets the Wordle word or unfound Connections groups
+    before finishing; other players' guesses are hidden; memes are anonymous while voting.
+  - `live.ts`: the WebSocket at `/api/ws`. When anything changes, every connected page is sent its own
+    copy of the state. Pages that can't hold a socket poll `/api/state` every 15 seconds instead.
+  - `data.ts`: game data in memory, written through to Blobs. It uses the same storage keys as the old
+    Functions API, so existing sign-ups carry over.
+  - `rules.ts` (dates, phases, answer checks), `auth.ts` (tokens, PINs), `types.ts` (every stored
+    record), `http.ts`, `hash.ts`, `seed.ts`.
 - The server runs as **one instance** (`scale: { max: 1 }` in `index.ts`). Each instance only reaches its
   own sockets, and Netlify Server has no way to broadcast between instances, so don't raise this.
 - Netlify Server is in Early Access and needs **Node 24 or later** (pinned in `.node-version`).

@@ -1,22 +1,35 @@
-/* Game data: kept in memory, written through to Netlify Blobs.
-   The server runs as a single instance (scale.max = 1 in netlify.toml), so memory is the working copy and
-   Blobs is the durable one. Every change goes through serial(), so two requests never interleave a
-   read-modify-write.
+/*
+ * Game data: kept in memory, written through to Netlify Blobs.
+ * The server runs as a single instance (scale.max = 1 in index.ts), so memory is the working copy and Blobs
+ * is the durable one. Every change goes through serial(), so two requests never interleave a
+ * read-modify-write.
+ *
+ * Storage keys are the same ones the old Functions API used, so existing data carries over:
+ *   p/<id> player   y/<id> plays   m/<id> meme   k/<hash> duckling claim   x/<id> mission
+ *   f/<id> failed logins   c/infil Infiltration standing   s/infil Infiltration secret
+ *     (all of the above per "space": the live games, or test mode under "test/")
+ *   d/<date> day   t/<date> tune   c/settings   s/session (signing secret)   media/<name> files
+ * Test mode has its own players and plays, but shares days, tunes and settings with the live games.
+ */
 
-   Storage keys are the same ones the old Functions API used, so data carries over:
-   p/<id> player   y/<id> plays   m/<id> meme   k/<hash> duckling claim   x/<id> mission   f/<id> failed logins
-   c/infil  public Infiltration state     s/infil  secret chain        (all of the above are per "space")
-   d/<date> day   t/<date> tune   c/settings   s/session (token signing secret)   media/<name> files
-   Test mode keeps its own player space under "test/", sharing days, tunes and settings with the live games. */
 import { getStore } from "@netlify/blobs";
 import { randomBytes } from "node:crypto";
 import { SEED_DAYS, SEED_SETTINGS } from "./seed.ts";
+import type {
+  Day,
+  DuckClaim,
+  FailedLogins,
+  InfilSecret,
+  InfilStanding,
+  Meme,
+  Mission,
+  Player,
+  Plays,
+  Settings,
+  Tune,
+} from "./types.ts";
 
-/** A record loaded from storage or a request body. Its shape is checked where it's used, so this is the one
-    place the server allows `any`. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Json = Record<string, any>;
-
+/** Per-player records, and the key prefix each is stored under. */
 const COLLECTIONS = {
   players: "p/",
   plays: "y/",
@@ -25,98 +38,132 @@ const COLLECTIONS = {
   missions: "x/",
   fails: "f/",
 } as const;
-export type Collection = keyof typeof COLLECTIONS;
 
-export interface Space {
-  prefix: "" | "test/";
-  players: Record<string, Json>;
-  plays: Record<string, Json>;
-  memes: Record<string, Json>;
-  claims: Record<string, Json>;
-  missions: Record<string, Json>;
-  fails: Record<string, Json>;
-  infil: Json | null;
-  secret: Json | null;
+interface CollectionRecord {
+  players: Player;
+  plays: Plays;
+  memes: Meme;
+  claims: DuckClaim;
+  missions: Mission;
+  fails: FailedLogins;
 }
 
+export type Collection = keyof typeof COLLECTIONS;
+
+type SpacePrefix = "" | "test/";
+
+/** One set of players and everything they've done: the live games, or test mode. */
+export type Space = { [C in Collection]: Record<string, CollectionRecord[C]> } & {
+  prefix: SpacePrefix;
+  infil: InfilStanding | null;
+  secret: InfilSecret | null;
+};
+
+/** Everything in memory. Days, tunes and settings are shared by both spaces. */
 export const db = {
   storeName: "",
-  sessionSecret: "",
-  settings: {} as Json,
-  days: {} as Record<string, Json>,
-  tunes: {} as Record<string, Json>,
+  signingSecret: "",
+  settings: SEED_SETTINGS,
+  days: {} as Record<string, Day>,
+  tunes: {} as Record<string, Tune>,
   live: null as Space | null,
   test: null as Space | null,
 };
 
 // A fresh store handle per use: cheap, and never holds an expired token.
-const store = () => getStore({ name: db.storeName, consistency: "strong" });
+const blobs = () => getStore({ name: db.storeName, consistency: "strong" });
 
-async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
-  let i = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(n, items.length) }, async () => {
-      while (i < items.length) await fn(items[i++]);
-    }),
-  );
-}
-
-async function loadPrefix(prefix: string): Promise<Record<string, Json>> {
-  const s = store();
-  const { blobs } = await s.list({ prefix });
-  const out: Record<string, Json> = {};
-  await pool(blobs, 8, async (b) => {
-    const v = await s.get(b.key, { type: "json" });
-    if (v) out[b.key.slice(prefix.length)] = v;
-  });
-  return out;
-}
-
-async function loadSpace(prefix: "" | "test/"): Promise<Space> {
-  const sp: Space = {
-    prefix,
-    players: {},
-    plays: {},
-    memes: {},
-    claims: {},
-    missions: {},
-    fails: {},
-    infil: null,
-    secret: null,
+/** Runs a task for every item, at most `limit` at a time. */
+async function forEachLimited<T>(items: T[], limit: number, task: (item: T) => Promise<void>) {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) await task(items[next++]);
   };
-  await Promise.all(
-    (Object.keys(COLLECTIONS) as Collection[]).map(async (c) => {
-      sp[c] = await loadPrefix(prefix + COLLECTIONS[c]);
-    }),
-  );
-  const s = store();
-  sp.infil = (await s.get(`${prefix}c/infil`, { type: "json" })) ?? null;
-  sp.secret = (await s.get(`${prefix}s/infil`, { type: "json" })) ?? null;
-  return sp;
+
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
 
+/** Loads every record under a prefix, keyed by the rest of its key. */
+async function loadPrefix<T>(prefix: string): Promise<Record<string, T>> {
+  const store = blobs();
+  const { blobs: entries } = await store.list({ prefix });
+  const records: Record<string, T> = {};
+
+  await forEachLimited(entries, 8, async ({ key }) => {
+    const value = await store.get(key, { type: "json" });
+
+    if (value) records[key.slice(prefix.length)] = value;
+  });
+  return records;
+}
+
+/** Older data named the missions list "m". */
+function readSecret(
+  stored: (Partial<InfilSecret> & { m?: Record<string, string> }) | null,
+): InfilSecret | null {
+  if (!stored) return null;
+
+  return {
+    chain: stored.chain ?? [],
+    missions: stored.missions ?? stored.m ?? {},
+    codes: stored.codes ?? {},
+  };
+}
+
+async function loadSpace(prefix: SpacePrefix): Promise<Space> {
+  const [players, plays, memes, claims, missions, fails] = await Promise.all([
+    loadPrefix<Player>(prefix + COLLECTIONS.players),
+    loadPrefix<Plays>(prefix + COLLECTIONS.plays),
+    loadPrefix<Meme>(prefix + COLLECTIONS.memes),
+    loadPrefix<DuckClaim>(prefix + COLLECTIONS.claims),
+    loadPrefix<Mission>(prefix + COLLECTIONS.missions),
+    loadPrefix<FailedLogins>(prefix + COLLECTIONS.fails),
+  ]);
+  const store = blobs();
+  const infil = (await store.get(`${prefix}c/infil`, { type: "json" })) ?? null;
+  const secret = readSecret(await store.get(`${prefix}s/infil`, { type: "json" }));
+
+  return { prefix, players, plays, memes, claims, missions, fails, infil, secret };
+}
+
+/** The games were shortened by a day after the old API launched; fix settings saved before that. */
+function fixOldDates(settings: Settings): Settings | null {
+  if (settings.datesV2 || settings.end !== "2026-12-18") return null;
+
+  return {
+    ...settings,
+    end: "2026-12-17",
+    voteOpen: settings.voteOpen === "2026-12-16" ? "2026-12-15" : settings.voteOpen,
+    voteClose: settings.voteClose === "2026-12-17" ? "2026-12-16" : settings.voteClose,
+    datesV2: true,
+  };
+}
+
+/** Loads the signing secret, settings, days and tunes, seeding them the first time. */
 async function loadShared() {
-  const s = store();
-  await s.set("s/session", randomBytes(32).toString("hex"), { onlyIfNew: true });
-  db.sessionSecret = (await s.get("s/session", { type: "text" })) as string;
-  let settings = (await s.get("c/settings", { type: "json" })) as Json | null;
+  const store = blobs();
+
+  await store.set("s/session", randomBytes(32).toString("hex"), { onlyIfNew: true });
+  db.signingSecret = (await store.get("s/session", { type: "text" })) as string;
+
+  let settings: Settings | null = await store.get("c/settings", { type: "json" });
+
   if (!settings) {
-    await s.setJSON("c/settings", SEED_SETTINGS, { onlyIfNew: true });
-    for (const [d, v] of Object.entries(SEED_DAYS)) await s.setJSON(`d/${d}`, v, { onlyIfNew: true });
-    settings = (await s.get("c/settings", { type: "json" })) as Json;
-  } else if (!settings.datesV2 && settings.end === "2026-12-18") {
-    // One-time fix from the old API: the games were shortened by a day.
-    settings = {
-      ...settings,
-      end: "2026-12-17",
-      voteOpen: settings.voteOpen === "2026-12-16" ? "2026-12-15" : settings.voteOpen,
-      voteClose: settings.voteClose === "2026-12-17" ? "2026-12-16" : settings.voteClose,
-      datesV2: true,
-    };
-    await s.setJSON("c/settings", settings);
+    await store.setJSON("c/settings", SEED_SETTINGS, { onlyIfNew: true });
+    for (const [date, day] of Object.entries(SEED_DAYS)) {
+      await store.setJSON(`d/${date}`, day, { onlyIfNew: true });
+    }
+
+    settings = (await store.get("c/settings", { type: "json" })) as Settings;
   }
-  const [days, tunes] = await Promise.all([loadPrefix("d/"), loadPrefix("t/")]);
-  db.settings = settings;
+
+  const fixed = fixOldDates(settings);
+
+  if (fixed) await store.setJSON("c/settings", fixed);
+
+  const [days, tunes] = await Promise.all([loadPrefix<Day>("d/"), loadPrefix<Tune>("t/")]);
+
+  db.settings = fixed ?? settings;
   db.days = days;
   db.tunes = tunes;
 }
@@ -125,123 +172,152 @@ let ready: Promise<void> | null = null;
 
 /** Loads everything once per instance. The store name comes from the first request's deploy context. */
 export function ensureLoaded(deployContext: string | undefined): Promise<void> {
-  if (!ready) {
-    db.storeName = !deployContext || deployContext === "production" ? "npd" : "npd-preview";
-    ready = (async () => {
-      await loadShared();
-      db.live = await loadSpace("");
-      // A deploy briefly overlaps the old instance, which may still save a change after this one loaded.
-      // Reload twice while the old one drains (it gets 90 seconds) so nothing written there is missed.
-      for (const ms of [20_000, 100_000])
-        setTimeout(() => void resync().catch((e) => console.error("resync failed", e)), ms).unref();
-    })().catch((e) => {
-      ready = null;
-      throw e;
-    });
-  }
+  if (ready) return ready;
+
+  db.storeName = !deployContext || deployContext === "production" ? "npd" : "npd-preview";
+  ready = (async () => {
+    await loadShared();
+    db.live = await loadSpace("");
+    /*
+     * A deploy briefly overlaps the old instance, which may still save a change after this one loaded.
+     * Reload twice while the old one drains (it gets 90 seconds) so nothing written there is missed.
+     */
+    for (const delay of [20_000, 100_000]) {
+      setTimeout(() => void reload().catch((error) => console.error("reload failed", error)), delay).unref();
+    }
+  })().catch((error) => {
+    ready = null;
+    throw error;
+  });
   return ready;
 }
 
-async function resync() {
+async function reload() {
   await serial(async () => {
     await loadShared();
     db.live = await loadSpace("");
+
     if (db.test) db.test = await loadSpace("test/");
   });
-  changed();
+  notifyChanged();
 }
 
 /** The live space, or the test space (loaded on first use). */
-export async function space(test: boolean): Promise<Space> {
+export async function getSpace(test: boolean): Promise<Space> {
   if (!test) return db.live!;
-  if (!db.test) db.test = await loadSpace("test/");
+
+  db.test ??= await loadSpace("test/");
   return db.test;
 }
 
-/* ---------- writes: Blobs first, then memory ---------- */
+/* ---------- changes: Blobs first, then memory ---------- */
 
-let chain: Promise<unknown> = Promise.resolve();
+let queue: Promise<unknown> = Promise.resolve();
+
 /** Runs one change at a time, in arrival order. */
-export function serial<T>(fn: () => Promise<T>): Promise<T> {
-  const run = chain.then(fn, fn);
-  chain = run.catch(() => undefined);
+export function serial<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+
+  queue = run.catch(() => undefined);
   return run;
 }
 
-let onChange: () => void = () => {};
-export const setOnChange = (fn: () => void) => {
-  onChange = fn;
+let changeListener = () => {};
+
+/** Sets what to call after data changes (the live update broadcast). */
+export const onDataChange = (listener: () => void) => {
+  changeListener = listener;
 };
-export const changed = () => onChange();
 
-export async function putRec(sp: Space, c: Collection, id: string, v: Json) {
-  await store().setJSON(sp.prefix + COLLECTIONS[c] + id, v);
-  sp[c][id] = v;
+export const notifyChanged = () => changeListener();
+
+export async function saveRecord<C extends Collection>(
+  space: Space,
+  collection: C,
+  id: string,
+  record: CollectionRecord[C],
+) {
+  await blobs().setJSON(space.prefix + COLLECTIONS[collection] + id, record);
+  space[collection][id] = record;
 }
-export async function delRec(sp: Space, c: Collection, id: string) {
-  await store().delete(sp.prefix + COLLECTIONS[c] + id);
-  delete sp[c][id];
+
+export async function deleteRecord(space: Space, collection: Collection, id: string) {
+  await blobs().delete(space.prefix + COLLECTIONS[collection] + id);
+  delete space[collection][id];
 }
+
 /** Claims a duckling only if nobody has. Returns false if someone got there first. */
-export async function claimOnce(sp: Space, hash: string, v: Json): Promise<boolean> {
-  if (sp.claims[hash]) return false;
-  const { modified } = await store().setJSON(`${sp.prefix}k/${hash}`, v, { onlyIfNew: true });
-  if (modified) sp.claims[hash] = v;
-  return !!modified;
-}
-export async function setInfil(sp: Space, v: Json | null) {
-  const k = `${sp.prefix}c/infil`;
-  if (v) await store().setJSON(k, v);
-  else await store().delete(k);
-  sp.infil = v;
-}
-export async function setSecret(sp: Space, v: Json | null) {
-  const k = `${sp.prefix}s/infil`;
-  if (v) await store().setJSON(k, v);
-  else await store().delete(k);
-  sp.secret = v;
-}
-export async function setDay(date: string, v: Json | null) {
-  if (v) {
-    await store().setJSON(`d/${date}`, v);
-    db.days[date] = v;
-  } else {
-    await store().delete(`d/${date}`);
-    delete db.days[date];
-  }
-}
-export async function setTune(date: string, v: Json | null) {
-  if (v) {
-    await store().setJSON(`t/${date}`, v);
-    db.tunes[date] = v;
-  } else {
-    await store().delete(`t/${date}`);
-    delete db.tunes[date];
-  }
-}
-export async function setSettings(v: Json) {
-  await store().setJSON("c/settings", v);
-  db.settings = v;
+export async function claimDuck(space: Space, codeHash: string, claim: DuckClaim): Promise<boolean> {
+  if (space.claims[codeHash]) return false;
+
+  const { modified } = await blobs().setJSON(space.prefix + COLLECTIONS.claims + codeHash, claim, {
+    onlyIfNew: true,
+  });
+
+  if (modified) space.claims[codeHash] = claim;
+
+  return modified;
 }
 
-/** Wipes the test space. */
-export async function wipeTest(): Promise<number> {
-  const s = store();
-  const { blobs } = await s.list({ prefix: "test/" });
-  await pool(blobs, 8, async (b) => {
-    await s.delete(b.key);
-  });
+/** Saves a value under a key, or deletes the key when the value is null. */
+async function saveOrDelete(key: string, value: object | null) {
+  if (value) await blobs().setJSON(key, value);
+  else await blobs().delete(key);
+}
+
+export async function saveInfilStanding(space: Space, standing: InfilStanding | null) {
+  await saveOrDelete(`${space.prefix}c/infil`, standing);
+  space.infil = standing;
+}
+
+export async function saveInfilSecret(space: Space, secret: InfilSecret | null) {
+  await saveOrDelete(`${space.prefix}s/infil`, secret);
+  space.secret = secret;
+}
+
+export async function saveDay(date: string, day: Day | null) {
+  await saveOrDelete(`d/${date}`, day);
+
+  if (day) db.days[date] = day;
+  else delete db.days[date];
+}
+
+export async function saveTune(date: string, tune: Tune | null) {
+  await saveOrDelete(`t/${date}`, tune);
+
+  if (tune) db.tunes[date] = tune;
+  else delete db.tunes[date];
+}
+
+export async function saveSettings(settings: Settings) {
+  await blobs().setJSON("c/settings", settings);
+  db.settings = settings;
+}
+
+/** Deletes everything in the test space. Returns how many records went. */
+export async function wipeTestSpace(): Promise<number> {
+  const store = blobs();
+  const { blobs: entries } = await store.list({ prefix: "test/" });
+
+  await forEachLimited(entries, 8, ({ key }) => store.delete(key));
   db.test = null;
-  return blobs.length;
+  return entries.length;
 }
 
 /* ---------- media (meme images, tune clips): read from Blobs on demand ---------- */
-export async function putMedia(name: string, data: ArrayBuffer, type: string) {
-  await store().set(`media/${name}`, data, { metadata: { type } });
+
+export async function saveMedia(name: string, data: ArrayBuffer, contentType: string) {
+  await blobs().set(`media/${name}`, data, { metadata: { type: contentType } });
 }
-export async function delMedia(name: string) {
-  await store().delete(`media/${name}`);
+
+export async function deleteMedia(name: string) {
+  await blobs().delete(`media/${name}`);
 }
-export async function getMedia(name: string) {
-  return store().getWithMetadata(`media/${name}`, { type: "arrayBuffer" });
+
+export async function readMedia(name: string) {
+  const found = await blobs().getWithMetadata(`media/${name}`, { type: "arrayBuffer" });
+
+  if (!found) return null;
+
+  return { data: found.data, contentType: String(found.metadata?.type || "application/octet-stream") };
 }

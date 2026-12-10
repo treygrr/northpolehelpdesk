@@ -6,6 +6,7 @@ import { reactive, watch } from "vue";
  */
 export function follow<T extends object>(source: () => unknown, fill: () => T): T {
   const form = reactive(fill()) as T;
+
   watch(
     () => JSON.stringify(source()),
     () => Object.assign(form, fill()),

@@ -21,18 +21,23 @@ const marks = (i: number): string[] =>
 const rows = computed(() =>
   Array.from({ length: 6 }, (_, i) => {
     const g = guesses.value[i];
+
     if (g) return [...Array(L.value)].map((_, j) => ({ ch: g[j], cls: marks(i)[j] }));
+
     const cur = i === guesses.value.length && !v.value.done ? typed.value : "";
+
     return [...Array(L.value)].map((_, j) => ({ ch: cur[j] || "", cls: cur[j] ? "f" : "" }));
   }),
 );
 // Best colour seen for each key: green beats gold beats grey.
 const keys = computed(() => {
   const k: Record<string, string> = {};
+
   guesses.value.forEach((g, i) =>
     [...g].forEach((ch, j) => {
       const e = marks(i)[j],
         o = k[ch];
+
       if (e === "g" || (e === "y" && o !== "g") || !o) k[ch] = e;
     }),
   );
@@ -42,29 +47,39 @@ const KB = ["QWERTYUIOP", "ASDFGHJKL", "+ZXCVBNM-"];
 
 async function press(k: string) {
   if (!has.value || v.value.done || !opted("wordle")) return;
+
   if (k === "Enter") {
     if (typed.value.length !== L.value) {
       toast("Not enough letters");
       return;
     }
+
     if (!canPlay()) return;
+
     if (await act("play", { wordle: { guess: typed.value } })) typed.value = "";
+
     return;
   }
+
   if (k === "Backspace") typed.value = typed.value.slice(0, -1);
   else if (/^[A-Z]$/.test(k) && typed.value.length < L.value) typed.value += k;
 }
+
 function onKey(e: KeyboardEvent) {
   if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.("input,textarea")) return;
+
   const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+
   if (k === "Enter" || k === "Backspace" || /^[A-Z]$/.test(k)) {
     e.preventDefault();
     press(k);
   }
 }
+
 onMounted(() => addEventListener("keydown", onKey));
 onBeforeUnmount(() => removeEventListener("keydown", onKey));
 </script>
+
 <template>
   <GameHead
     title="Christmas Wordle"

@@ -27,9 +27,11 @@ const intro = computed(() => {
   if (phase.value === "submit") {
     return `Submit one Christmas or IT meme. Voting runs ${fmtD(voteOpen())} to ${fmtD(voteClose())}.`;
   }
+
   if (phase.value === "vote") {
     return `Voting is open until the end of ${fmtD(voteClose())}. Pick your favorite; you can change your vote. Names stay hidden.`;
   }
+
   return "Voting is closed. The top three are revealed.";
 });
 // Same random order for everyone each day, so no meme always sits at the top.
@@ -42,40 +44,54 @@ const results = computed(() =>
   Object.keys(S.memes).sort((a, b) => (votes.value[b] || 0) - (votes.value[a] || 0)),
 );
 const PLACES = ["1st", "2nd", "3rd"];
+
 /** "1st · Ann" for the top three once voting closes, otherwise nothing. */
 function placeLabel(id: string) {
   const place = ranks.value.find((z) => z.id === id)?.place;
+
   return place && place <= 3 ? `${PLACES[place - 1]} · ${name(id)}` : "";
 }
 
 async function upload() {
   if (!canPlay()) return;
+
   const f = file.value?.files?.[0];
+
   if (!f) {
     toast("Choose an image first");
     return;
   }
+
   toast("Uploading…");
+
   let b: Blob;
+
   try {
     b = await compress(f, 1100, 0.85);
+
     if (b.size > 2_800_000) b = await compress(f, 800, 0.7);
   } catch {
     toast("That image couldn't be read. Try a JPG or PNG.");
     return;
   }
+
   const fd = new FormData();
+
   fd.append("file", b, "meme.jpg");
   fd.append("caption", caption.value.trim().slice(0, 140));
+
   if (await act("meme", fd, "Meme submitted!")) {
     caption.value = "";
+
     if (file.value) file.value.value = "";
   }
 }
+
 const vote = (id: string) => {
   if (canPlay()) act("play", { memeVote: id }, "Vote saved");
 };
 </script>
+
 <template>
   <GameHead title="Christmas Meme Wars" :text="intro" />
   <JoinGate v-if="phase === 'submit'" game="memes">

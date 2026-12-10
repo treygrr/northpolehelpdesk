@@ -1,4 +1,5 @@
 export type GameKey = "debate" | "memes" | "tune" | "wordle" | "conn" | "infil" | "code" | "ducks";
+
 export interface Game {
   k: GameKey;
   r: string;

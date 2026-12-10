@@ -18,12 +18,15 @@ const date = ref(S.today < "2026-12-14" ? "2026-12-14" : S.today);
 
 function lock() {
   if (session.test) endTest();
+
   setHost(null);
   S.host = false;
   S.secret = null;
 }
+
 function toggleClosed() {
   const closed = !S.cfg.closed;
+
   act(
     "host/settings",
     { closed },

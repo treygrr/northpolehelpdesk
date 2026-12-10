@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { pre, START, fmtD } from "../lib/store";
+
 defineProps<{ what: string }>();
 </script>
+
 <template>
   <div class="empty">
     <template v-if="pre()">
