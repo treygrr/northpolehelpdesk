@@ -4,14 +4,17 @@ import { S, act, opted } from "../lib/store";
 import type { GameKey } from "../lib/games";
 const props = defineProps<{ game: GameKey }>();
 function optIn() {
-  if (!S.me || !S.players[S.me]) { location.hash = "join"; return; }
+  if (!S.me || !S.players[S.me]) {
+    location.hash = "join";
+    return;
+  }
   act("me", { games: { ...S.players[S.me].games, [props.game]: true } }, "You're in!");
 }
 </script>
 <template>
   <div v-if="!S.me" class="empty">
     <p>Log in or sign up to play. You can still look around.</p>
-    <a class="btn" href="#join" style="text-decoration:none;display:inline-block">Sign up or log in</a>
+    <a class="btn" href="#join">Sign up or log in</a>
   </div>
   <div v-else-if="!opted(game)" class="empty">
     <p>You haven't opted into this game yet.</p>

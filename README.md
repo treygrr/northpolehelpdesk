@@ -39,9 +39,11 @@ Needs Node 24+. With fnm, `cd` into this folder picks it up from `.node-version`
 instant reloads, on :5173, forwarding `/api` to :8888). Nothing you do touches the live site. Delete
 `.netlify/blobs-serve` to start over with fresh data. Changes in `netlify/server/` restart the server.
 
+    npm run lint             # ESLint (eslint.config.js): TypeScript and Vue rules, templates included
+    npm run format           # Prettier (.prettierrc.json) rewrites every file; format:check only checks
     npm run typecheck        # server (tsc) and page (vue-tsc)
     npm test                 # server tests against in-memory Blobs and fake sockets
-    npm run check            # typecheck, tests and a production build
+    npm run check            # all of the above plus a production build: run it before committing
 
 TypeScript is pinned to 5.x: netlify-cli's dependencies break on TypeScript 7.
 

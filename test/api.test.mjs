@@ -13,10 +13,15 @@ let handler, calls;
 before(async () => {
   const out = here("./.build/server.mjs");
   await build({
-    entryPoints: [here("../netlify/server/index.ts")], bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "warning",
+    entryPoints: [here("../netlify/server/index.ts")],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    outfile: out,
+    logLevel: "warning",
     alias: { "@netlify/blobs": here("./blobs-mock.mjs"), "@netlify/server": here("./server-mock.mjs") },
   });
-  handler = (await import(out + "?" + Date.now())).default;
+  handler = (await import(`${out}?${Date.now()}`)).default;
   calls = (await import(here("./blobs-mock.mjs"))).calls;
 });
 
@@ -24,11 +29,14 @@ const ctx = { deploy: { context: "production" } };
 async function call(path, { body, headers = {}, form } = {}) {
   const init = { method: body || form ? "POST" : "GET", headers: { ...headers } };
   if (form) init.body = form;
-  else if (body) { init.headers["content-type"] = "application/json"; init.body = JSON.stringify(body); }
-  const r = await handler(new Request("http://local/api/" + path, init), ctx);
+  else if (body) {
+    init.headers["content-type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
+  const r = await handler(new Request(`http://local/api/${path}`, init), ctx);
   return { status: r.status, data: await r.json().catch(() => null) };
 }
-const as = (token) => ({ authorization: "Bearer " + token });
+const as = (token) => ({ authorization: `Bearer ${token}` });
 const settle = () => new Promise((r) => setTimeout(r, 120)); // pushes are batched for 50 ms
 async function socket(hello) {
   await handler(new Request("http://local/api/ws", { headers: { upgrade: "websocket" } }), ctx);
@@ -41,11 +49,17 @@ const T = {};
 
 test("sign up, log in, wrong PIN, host login", async () => {
   for (const name of ["Ann", "Bob", "Cy"]) {
-    const r = await call("signup", { body: { name, pin: "1234", games: { wordle: true, conn: true, memes: true, debate: true } } });
+    const r = await call("signup", {
+      body: { name, pin: "1234", games: { wordle: true, conn: true, memes: true, debate: true } },
+    });
     assert.equal(r.status, 200);
     T[name] = r.data.token;
   }
-  assert.equal((await call("signup", { body: { name: "ann", pin: "1111" } })).status, 400, "names are unique ignoring case");
+  assert.equal(
+    (await call("signup", { body: { name: "ann", pin: "1111" } })).status,
+    400,
+    "names are unique ignoring case",
+  );
   assert.equal((await call("login", { body: { name: "bob", pin: "1234" } })).status, 200);
   assert.equal((await call("login", { body: { name: "Bob", pin: "9999" } })).status, 401);
   T.host = (await call("host/login", { body: { password: "test-host" } })).data.hostToken;
@@ -84,9 +98,15 @@ test("Wordle: colours from the server, word only once finished, never to others"
 });
 
 test("Connections: only found groups are shown", async () => {
-  const r = await call("play", { body: { conn: { words: ["DASHER", "COMET", "CUPID", "BLITZEN"] } }, headers: as(T.Ann) });
+  const r = await call("play", {
+    body: { conn: { words: ["DASHER", "COMET", "CUPID", "BLITZEN"] } },
+    headers: as(T.Ann),
+  });
   assert.equal(r.data.result, "hit");
-  assert.deepEqual(r.data.day.conn.map((g) => g.name), ["Santa's reindeer", null, null, null]);
+  assert.deepEqual(
+    r.data.day.conn.map((g) => g.name),
+    ["Santa's reindeer", null, null, null],
+  );
   assert.equal(r.data.day.connLeft.length, 12);
   await settle();
   assert.ok(!JSON.stringify(T.bobWs.last()).includes("Santa's reindeer"));
@@ -96,20 +116,32 @@ test("memes: hidden while submitting, anonymous while voting, named after", asyn
   for (const who of ["Ann", "Bob"]) {
     const form = new FormData();
     form.append("file", new File([new Uint8Array([137, 80, 78, 71])], "m.png", { type: "image/png" }));
-    form.append("caption", who + "'s meme");
+    form.append("caption", `${who}'s meme`);
     assert.equal((await call("meme", { form, headers: as(T[who]) })).status, 200);
   }
   let bob = (await call("state", { headers: as(T.Bob) })).data;
-  assert.deepEqual(Object.values(bob.memes).map((m) => m.caption), ["Bob's meme"], "Bob sees only his own entry");
+  assert.deepEqual(
+    Object.values(bob.memes).map((m) => m.caption),
+    ["Bob's meme"],
+    "Bob sees only his own entry",
+  );
   assert.equal(bob.cfg.memeCount, 2);
 
   process.env.NPD_FAKE_TODAY = "2026-12-15"; // voting
   bob = (await call("state", { headers: as(T.Bob) })).data;
   const keys = Object.keys(bob.memes);
   assert.equal(keys.length, 2);
-  assert.ok(keys.every((k) => !bob.players[k]), "meme keys must not be player ids");
+  assert.ok(
+    keys.every((k) => !bob.players[k]),
+    "meme keys must not be player ids",
+  );
   const annsMeme = keys.find((k) => !bob.memes[k].mine);
-  assert.equal((await call("play", { body: { memeVote: keys.find((k) => bob.memes[k].mine) }, headers: as(T.Bob) })).status, 400, "no voting for yourself");
+  assert.equal(
+    (await call("play", { body: { memeVote: keys.find((k) => bob.memes[k].mine) }, headers: as(T.Bob) }))
+      .status,
+    400,
+    "no voting for yourself",
+  );
   assert.equal((await call("play", { body: { memeVote: annsMeme }, headers: as(T.Bob) })).status, 200);
   const cy = (await call("state", { headers: as(T.Cy) })).data;
   assert.equal(cy.plays[idOf(cy, "Bob")].memeVote, "hidden", "who Bob voted for is secret");
@@ -131,6 +163,6 @@ test("writes reach Blobs, so a restart keeps them", async () => {
   const db = globalThis.__blobDb;
   const ann = [...db.keys()].find((k) => k.startsWith("p/") && JSON.parse(db.get(k).d).name === "Ann");
   assert.ok(ann, "Ann's player record is stored");
-  assert.ok(db.has("y/" + ann.slice(2)), "Ann's plays are stored");
+  assert.ok(db.has(`y/${ann.slice(2)}`), "Ann's plays are stored");
   assert.ok(calls.n > 0);
 });

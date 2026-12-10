@@ -6,9 +6,13 @@
     "dev": "node scripts/dev.mjs",
     "build": "vite build",
     "preview": "npm run build && netlify dev --offline",
-    "typecheck": "tsc -p . && vue-tsc -p tsconfig.app.json",
+    "typecheck": "tsc -p tsconfig.server.json && vue-tsc -p tsconfig.app.json",
     "test": "node --test \"test/*.test.mjs\"",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@netlify/blobs": ">=8.1.0",
@@ -16,11 +20,19 @@
     "vue": "^3.5.47"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/eslint-config-prettier": "^10.2.0",
+    "@vue/eslint-config-typescript": "^14.9.0",
     "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "globals": "^17.15.0",
     "netlify-cli": "^27.27.0",
+    "prettier": "^3.10.2",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
     "vite": "^8.4.2",
     "vue-tsc": "^3.4.1"
   }
