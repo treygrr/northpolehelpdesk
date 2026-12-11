@@ -33,7 +33,6 @@ const barWidth = (total: number) => `${((total / top.value) * 100).toFixed(1)}%`
   </table>
   <div v-else class="empty">
     No players yet. Be the first on the board:
-    <RouterLink to="/join">sign up</RouterLink>
-    .
+    <RouterLink to="/join">sign up</RouterLink>.
   </div>
 </template>

@@ -34,8 +34,7 @@ const state = computed(() => {
         <p class="q sm ink">The games are over</p>
         <p>
           Winners are announced and the top three get prizes on Thursday, December 17.
-          <RouterLink to="/board">See the final standings</RouterLink>
-          .
+          <RouterLink to="/board">See the final standings</RouterLink>.
         </p>
       </div>
     </template>

@@ -25,7 +25,7 @@ const mine = computed(() => GAMES.filter((g) => opted(g.k) || sc.value[g.k]));
       />
       <div class="grid2">
         <div class="mg">
-          <RouterLink v-for="g in mine" :key="g.k" class="mgr link" :to="`/${g.r}`">
+          <RouterLink v-for="g in mine" :key="g.k" class="mgr mgr-link" :to="`/${g.r}`">
             <div>
               <b>{{ g.n }}</b>
               <div v-if="opted(g.k) && status(g.k)[0]">
@@ -39,13 +39,11 @@ const mine = computed(() => GAMES.filter((g) => opted(g.k) || sc.value[g.k]));
           </RouterLink>
           <div v-if="!mine.length" class="empty">
             You haven't picked any games yet.
-            <RouterLink to="/join">Pick some on Sign up</RouterLink>
-            .
+            <RouterLink to="/join">Pick some on Sign up</RouterLink>.
           </div>
           <p class="small muted">
             Want to change your games?
-            <RouterLink to="/join">Go to Sign up</RouterLink>
-            .
+            <RouterLink to="/join">Go to Sign up</RouterLink>.
           </p>
         </div>
         <aside class="panel">
