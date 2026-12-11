@@ -121,7 +121,7 @@ export function toast(m: string) {
 export const offline = ref(false);
 
 /* ---------- API ---------- */
-function headers(): Record<string, string> {
+export function headers(): Record<string, string> {
   const h: Record<string, string> = {};
 
   if (session.token) h.authorization = `Bearer ${session.token}`;

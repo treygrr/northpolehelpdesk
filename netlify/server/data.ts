@@ -306,8 +306,10 @@ export async function wipeTestSpace(): Promise<number> {
 
 /* ---------- media (meme images, tune clips): read from Blobs on demand ---------- */
 
-export async function saveMedia(name: string, data: ArrayBuffer, contentType: string) {
-  await blobs().set(`media/${name}`, data, { metadata: { type: contentType } });
+export async function saveMedia(name: string, data: ArrayBuffer | Uint8Array, contentType: string) {
+  const buffer = data instanceof Uint8Array ? data.slice().buffer : data;
+
+  await blobs().set(`media/${name}`, buffer, { metadata: { type: contentType } });
 }
 
 export async function deleteMedia(name: string) {

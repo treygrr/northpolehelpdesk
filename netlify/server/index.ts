@@ -7,11 +7,10 @@
  */
 
 import type { Config, Context } from "@netlify/server";
-import { ensureLoaded, getSpace, notifyChanged, readMedia, serial } from "./data.ts";
+import { ensureLoaded, getSpace, notifyChanged, serial } from "./data.ts";
 import { viewerFromHeaders, type Viewer } from "./auth.ts";
 import { fail, readInput, reply, type PlayerRequest, type PostRequest, type Route } from "./http.ts";
 import { openSocket } from "./live.ts";
-import * as tune from "./games/tune.ts";
 import { beforeStart, currentSettings, gameDay, gamesOver } from "./schedule.ts";
 import { stateFor } from "./view.ts";
 import { hostLogin, login, signup, updateMe } from "./routes/accounts.ts";
@@ -26,6 +25,7 @@ import {
   wipeTestData,
 } from "./routes/host.ts";
 import * as infiltration from "./routes/infiltration.ts";
+import { serveMedia } from "./routes/media.ts";
 
 // Live updates only reach sockets on the same instance, so there must be exactly one.
 export const config: Config = { path: "/api/*", scale: { max: 1 } };
@@ -68,7 +68,7 @@ export default async function handleRequest(request: Request, context: Context):
   try {
     await ensureLoaded(context?.deploy?.context);
 
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams } = new URL(request.url);
 
     if (!pathname.startsWith("/api/")) return appPage(pathname);
 
@@ -78,7 +78,7 @@ export default async function handleRequest(request: Request, context: Context):
 
     const viewer = viewerFromHeaders(request.headers);
 
-    if (request.method === "GET") return get(route, viewer);
+    if (request.method === "GET") return get(route, viewer, searchParams);
 
     if (request.method !== "POST") return fail("Not found", 404);
 
@@ -114,29 +114,12 @@ function connect(request: Request) {
   return isUpgrade ? openSocket(request) : fail("Connect with a WebSocket", 426);
 }
 
-async function get(route: string, viewer: Viewer): Promise<Response> {
+async function get(route: string, viewer: Viewer, query: URLSearchParams): Promise<Response> {
   if (route === "state") return reply(stateFor(await getSpace(viewer.isTest), viewer));
 
-  if (route.startsWith("media/")) return media(route.slice("media/".length), viewer);
+  if (route.startsWith("media/")) return serveMedia(route.slice("media/".length), viewer, query.get("sig"));
 
   return fail("Not found", 404);
-}
-
-/** Serves a stored file. A tune clip stays hidden until its day. */
-async function media(rawName: string, viewer: Viewer): Promise<Response> {
-  const name = rawName.replace(/[^a-zA-Z0-9._-]/g, "");
-  const tuneDay = name.match(/^tune-(\d{4}-\d{2}-\d{2})$/)?.[1];
-  const notFound = new Response("Not found", { status: 404 });
-
-  if (tuneDay && !tune.isReleased(tuneDay, gameDay(viewer)) && !viewer.isHost) return notFound;
-
-  const file = await readMedia(name);
-
-  if (!file) return notFound;
-
-  return new Response(file.data, {
-    headers: { "content-type": file.contentType, "cache-control": "public, max-age=300" },
-  });
 }
 
 async function post(route: string, request: PostRequest): Promise<Response> {

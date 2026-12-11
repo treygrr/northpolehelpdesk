@@ -72,23 +72,17 @@ function visiblePlays(space: Space, audience: Audience) {
   return result;
 }
 
+/** Memes this audience may see. Anonymous ones are listed in id order, which says nothing about whose. */
 function visibleMemes(space: Space, audience: Audience) {
-  const result: Record<string, object> = {};
+  const entries = Object.entries(space.memes)
+    .filter(([ownerId]) => memes.canSee(audience.memes, ownerId))
+    .map(
+      ([ownerId, meme]) =>
+        [memes.keyFor(audience.memes, ownerId), memes.asSeen(audience.memes, ownerId, meme)] as const,
+    )
+    .sort(([first], [second]) => first.localeCompare(second));
 
-  for (const [ownerId, meme] of Object.entries(space.memes)) {
-    if (!memes.canSee(audience.memes, ownerId)) continue;
-
-    const mine = ownerId === audience.me ? { mine: true } : {};
-
-    result[memes.keyFor(audience.memes, ownerId)] = {
-      src: meme.src,
-      caption: meme.caption,
-      at: meme.at,
-      ...mine,
-    };
-  }
-
-  return result;
+  return Object.fromEntries(entries);
 }
 
 /** Past days in full, today as this player sees it, and nothing ahead (hosts see every day). */

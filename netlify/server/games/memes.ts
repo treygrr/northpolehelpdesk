@@ -5,7 +5,7 @@
  */
 
 import { keyedHash } from "../hash.ts";
-import type { Settings } from "../types.ts";
+import type { Meme, Settings } from "../types.ts";
 
 export const MAX_IMAGE_BYTES = 3_000_000;
 
@@ -43,9 +43,37 @@ export interface Audience {
 export const canSee = ({ isHost, phase: current, me }: Audience, ownerId: string) =>
   isHost || current !== "submit" || ownerId === me;
 
+/*
+ * Meme images are shown with <img>, which can't send login headers. So the server signs each image address
+ * it hands out, and only hands one to people who may see that meme: a valid signature is the permission.
+ */
+const signature = (name: string) => keyedHash(`media:${name}`).slice(0, 22);
+
+const signedSrc = (name: string, version?: number) =>
+  `/api/media/${name}?${version ? `v=${version}&` : ""}sig=${signature(name)}`;
+
+export const isSignedFor = (name: string, sig: string | null) => sig === signature(name);
+
+/** While voting is open, players know memes only by their anonymous ids. */
+const isAnonymous = ({ isHost, phase: current }: Audience) => !isHost && current === "vote";
+
 /** The key a meme is listed under: anonymous for players while voting is open. */
-export const keyFor = ({ isHost, phase: current }: Audience, ownerId: string) =>
-  !isHost && current === "vote" ? anonymousId(ownerId) : ownerId;
+export const keyFor = (audience: Audience, ownerId: string) =>
+  isAnonymous(audience) ? anonymousId(ownerId) : ownerId;
+
+/**
+ * A meme as this audience sees it. While voting is open, players get its image by its anonymous id and
+ * no upload time, so nothing in it points to whose it is.
+ */
+export function asSeen(audience: Audience, ownerId: string, meme: Meme) {
+  const mine = ownerId === audience.me ? { mine: true } : {};
+
+  if (!isAnonymous(audience)) {
+    return { src: signedSrc(`meme-${ownerId}`, meme.at), caption: meme.caption, at: meme.at, ...mine };
+  }
+
+  return { src: signedSrc(`vote-${anonymousId(ownerId)}`), caption: meme.caption, ...mine };
+}
 
 /** A vote as this audience sees it: until voting closes, players see their own vote and others as "hidden". */
 export function voteAsSeen(audience: Audience, voterId: string, votedFor: string) {

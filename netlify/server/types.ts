@@ -128,9 +128,14 @@ export interface Day {
 }
 
 export interface Tune {
+  /** The clip players hear. */
   src: string;
-  /** Where the 3-second clip starts, in seconds. */
+  /** Where playback starts in src, in seconds: 0 for clips the server cut. */
   start: number;
+  /** The whole song (hosts only), for tunes uploaded since the server started cutting clips. */
+  song?: string;
+  /** Where in the song the clip was cut, in seconds. */
+  cutFrom?: number;
   hint: string;
   /** Accepted answers as the host typed them (hosts only). */
   answerText: string[];

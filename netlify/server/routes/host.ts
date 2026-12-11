@@ -8,12 +8,14 @@ import {
   deleteMedia,
   deleteRecord,
   saveDay,
+  readMedia,
   saveMedia,
   saveSettings,
   saveTune,
   wipeTestSpace,
   type Collection,
 } from "../data.ts";
+import { AudioError, cutClip, decodeSong } from "../audio.ts";
 import * as code from "../games/code.ts";
 import * as connections from "../games/connections.ts";
 import * as ducks from "../games/ducks.ts";
@@ -42,12 +44,6 @@ export async function saveDayContent({ body }: PostRequest) {
   return done();
 }
 
-async function uploadClip(date: string, file: File): Promise<string> {
-  await saveMedia(`tune-${date}`, await file.arrayBuffer(), file.type || "audio/mpeg");
-
-  return `/api/media/tune-${date}?v=${Date.now()}`;
-}
-
 /** The answers typed in the form, or the ones saved before if the box was left empty. */
 function acceptedAnswers(form: FormData, previous: Tune | undefined): string[] {
   const typed = lines(form.get("answers"));
@@ -55,33 +51,90 @@ function acceptedAnswers(form: FormData, previous: Tune | undefined): string[] {
   return typed.length ? typed : (previous?.answerText ?? []);
 }
 
-/** Where the clip starts, and the hint. */
-const clipSettings = (form: FormData) => ({
-  start: Number(form.get("start")) || 0,
-  hint: asText(form.get("hint")).slice(0, 120),
-});
+/** The song to cut from: a new upload, or the one saved before (tunes from before the server cut clips have none). */
+async function songFor(date: string, file: File | null, previous: Tune | undefined) {
+  if (file) return new Uint8Array(await file.arrayBuffer());
 
-/** Saves a day's Name That Tune clip. Answers can change without uploading the clip again. */
+  const saved = previous?.song ? await readMedia(tune.songMedia(date)) : null;
+
+  return saved ? new Uint8Array(saved.data) : null;
+}
+
+type ClipFields = Pick<Tune, "src" | "start" | "song" | "cutFrom">;
+
+/** Cuts the clip and saves it (and a new song). Returns the tune's clip fields, or a problem for the host. */
+async function cutAndSave(date: string, song: Uint8Array, file: File | null, cutFrom: number) {
+  let clip: Uint8Array;
+
+  try {
+    clip = cutClip(await decodeSong(song), cutFrom, tune.CLIP_SECONDS);
+  } catch (error) {
+    return error instanceof AudioError
+      ? error.message
+      : "The server couldn't read that song. Try an MP3 or WAV.";
+  }
+
+  if (file) await saveMedia(tune.songMedia(date), song, file.type || "audio/mpeg");
+
+  await saveMedia(tune.clipMedia(date), clip, "audio/wav");
+
+  const version = Date.now();
+
+  return {
+    src: `/api/media/${tune.clipMedia(date)}?v=${version}`,
+    start: 0,
+    song: `/api/media/${tune.songMedia(date)}?v=${version}`,
+    cutFrom,
+  } satisfies ClipFields;
+}
+
+/** The clip for this save: cut again only when there's a new song or a new start. */
+async function clipFor(
+  date: string,
+  form: FormData,
+  previous: Tune | undefined,
+): Promise<ClipFields | string> {
+  const file = uploadedFile(form);
+  const cutFrom = Math.max(0, Number(form.get("start")) || 0);
+
+  if (file && file.size > tune.MAX_SONG_BYTES) return "That song is too large. The limit is 10 MB.";
+
+  const song = await songFor(date, file, previous);
+
+  if (!song) {
+    if (!previous) return "Choose a song";
+
+    // An older tune, uploaded as a ready-made clip: the start is where playback begins.
+    return { src: previous.src, start: cutFrom };
+  }
+
+  if (!file && previous?.cutFrom === cutFrom)
+    return { src: previous.src, start: 0, song: previous.song, cutFrom };
+
+  return cutAndSave(date, song, file, cutFrom);
+}
+
+/**
+ * Saves a day's Name That Tune: the song, where the clip starts, the answers and a hint. The server cuts the
+ * clip; changing only the start cuts it again from the saved song.
+ */
 export async function saveTuneClip({ form }: PostRequest) {
   const date = asText(form?.get("date"));
 
   if (!form || !isDate(date)) return fail("Pick a date");
 
-  const file = uploadedFile(form);
-
-  if (file && file.size > tune.MAX_CLIP_BYTES)
-    return fail("That file is too large. Trim the clip to under 4 MB.");
-
   const previous = db.tunes[date];
-  const src = file ? await uploadClip(date, file) : previous?.src;
-
-  if (!src) return fail("Choose an audio file");
-
   const answerText = acceptedAnswers(form, previous);
 
   if (!answerText.length) return fail("Add at least one accepted answer");
 
-  await saveTune(date, { src, ...clipSettings(form), answerText, answers: answerText.map(tune.answerHash) });
+  const clip = await clipFor(date, form, previous);
+
+  if (typeof clip === "string") return fail(clip);
+
+  const hint = asText(form.get("hint")).slice(0, 120);
+
+  await saveTune(date, { ...clip, hint, answerText, answers: answerText.map(tune.answerHash) });
 
   return done();
 }
@@ -90,7 +143,8 @@ export async function deleteTuneClip({ body }: PostRequest) {
   if (!isDate(body.date)) return fail("Pick a date");
 
   await saveTune(body.date, null);
-  await deleteMedia(`tune-${body.date}`);
+  await deleteMedia(tune.clipMedia(body.date));
+  await deleteMedia(tune.songMedia(body.date));
 
   return done();
 }

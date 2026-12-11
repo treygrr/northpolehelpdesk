@@ -13,8 +13,18 @@ import * as tune from "../games/tune.ts";
 import * as wordle from "../games/wordle.ts";
 import { done, fail, uploadedFile, type PlayerRequest } from "../http.ts";
 import { asObject, asText, upperWords } from "../input.ts";
+import { WrongGuessLimit, waitMessage } from "../limits.ts";
 import { dayForPlayer } from "../view.ts";
 import { GOLDEN_DUCK, type Plays } from "../types.ts";
+
+/** Wrong passwords allowed per player: a riddle can take a few tries, a word list can't. */
+const codeGuesses = new WrongGuessLimit(10, 10);
+
+/** Wrong duckling codes allowed per player: real codes are read off a duck, so few are mistyped. */
+const duckGuesses = new WrongGuessLimit(5, 10);
+
+/** Counts wrong guesses separately for test players. */
+const guesserKey = ({ space, playerId }: PlayerRequest) => space.prefix + playerId;
 
 /** A copy of the player's plays to change and save. */
 const playsOf = ({ space, playerId }: PlayerRequest): Plays => structuredClone(space.plays[playerId] ?? {});
@@ -155,7 +165,13 @@ export async function guessCode(request: PlayerRequest) {
 
   if (plays.code?.solvedAt) return done({ correct: true, plays });
 
+  const wait = codeGuesses.minutesToWait(guesserKey(request));
+
+  if (wait) return fail(waitMessage(wait), 429);
+
   const correct = code.isCorrect(settings, body.guess);
+
+  if (!correct) codeGuesses.recordWrong(guesserKey(request));
 
   plays.code = code.nextProgress(plays.code, correct);
 
@@ -163,11 +179,20 @@ export async function guessCode(request: PlayerRequest) {
 }
 
 /** The first player to enter a duckling's code gets it. */
-export async function claimDuckling({ body, settings, space, playerId }: PlayerRequest) {
+export async function claimDuckling(request: PlayerRequest) {
+  const { body, settings, space, playerId } = request;
+  const wait = duckGuesses.minutesToWait(guesserKey(request));
+
+  if (wait) return fail(waitMessage(wait), 429);
+
   const codeHash = ducks.codeHash(body.code);
   const kind = settings.ducks?.[codeHash];
 
-  if (!kind) return fail("That isn't a duckling code");
+  if (!kind) {
+    duckGuesses.recordWrong(guesserKey(request));
+
+    return fail("That isn't a duckling code");
+  }
 
   const gold = kind === GOLDEN_DUCK;
 
