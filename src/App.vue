@@ -9,6 +9,7 @@ import TreeArt from "./components/TreeArt.vue";
 import MeCard from "./components/MeCard.vue";
 import NavTabs from "./components/NavTabs.vue";
 import TestBar from "./components/TestBar.vue";
+import SnowTrail from "./components/SnowTrail.vue";
 </script>
 
 <template>
@@ -43,5 +44,6 @@ import TestBar from "./components/TestBar.vue";
       </span>
     </div>
   </footer>
+  <SnowTrail />
   <div id="toast" :class="{ on: toastMsg }" role="status" aria-live="polite">{{ toastMsg }}</div>
 </template>

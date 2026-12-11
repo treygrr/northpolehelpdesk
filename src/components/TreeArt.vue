@@ -1,12 +1,21 @@
 <script setup lang="ts">
-// A server rack stacked into a Christmas tree. Drawn once; the LEDs blink in CSS.
+// A server rack stacked into a Christmas tree. Drawn once; the LEDs blink, the star glows and snow falls, all in CSS.
 const pal = ["#ff4b5c", "#ffd23f", "#5ee07a", "#7cc6ff", "#ffffff"];
 let s = 11;
 const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
 let h = "";
 
-for (let i = 0; i < 60; i++)
-  h += `<rect x="${(rnd() * 360).toFixed(0)}" y="${(rnd() * 330).toFixed(0)}" width="3" height="3" fill="#fff" opacity="${(0.25 + rnd() * 0.5).toFixed(2)}"/>`;
+/** A flake that falls through the picture on a loop, at its own speed, sway and start (CSS: .fall). */
+function flake(size: number, opacity: number, seconds: number) {
+  const x = (rnd() * 360).toFixed(0);
+  const delay = (-rnd() * seconds).toFixed(1);
+  const sway = (8 + rnd() * 14).toFixed(0);
+
+  return `<g class="fall" style="animation-duration:${seconds.toFixed(1)}s;animation-delay:${delay}s;--sway:${sway}px"><circle cx="${x}" cy="0" r="${size.toFixed(1)}" fill="#fff" opacity="${opacity.toFixed(2)}"/></g>`;
+}
+
+// Far snow, behind the tree: small, dim and slow.
+for (let i = 0; i < 30; i++) h += flake(0.9 + rnd() * 0.9, 0.25 + rnd() * 0.3, 12 + rnd() * 8);
 h += '<ellipse cx="180" cy="388" rx="150" ry="9" fill="#062a1c"/>';
 h +=
   '<rect x="146" y="346" width="68" height="40" rx="4" fill="#1a2520"/><rect x="146" y="346" width="68" height="5" rx="2" fill="#3b5148"/><rect x="156" y="358" width="30" height="12" rx="2" fill="#0b3b25"/><rect x="159" y="361" width="16" height="6" fill="#5ee07a" opacity=".8"/><circle cx="200" cy="364" r="4" class="led" fill="#5ee07a"/>';
@@ -55,7 +64,12 @@ for (let k = 0; k < 10; k++) {
   st += `${(180 + r * Math.cos(a)).toFixed(1)},${(40 + r * Math.sin(a)).toFixed(1)} `;
 }
 
-h += `<circle cx="180" cy="40" r="36" fill="#f4b52e" opacity=".14"/><polygon points="${st}" fill="#f4b52e" stroke="#ffe08a" stroke-width="1.5"/><rect x="176" y="62" width="8" height="8" fill="#8ea39a"/>`;
+// The star glows: a soft halo behind it pulses, and the star itself brightens with it (CSS: .star).
+h += `<defs><radialGradient id="starGlow"><stop offset="0" stop-color="#ffe08a" stop-opacity=".9"/><stop offset=".45" stop-color="#f4b52e" stop-opacity=".35"/><stop offset="1" stop-color="#f4b52e" stop-opacity="0"/></radialGradient></defs>`;
+h += `<circle class="star-halo" cx="180" cy="40" r="58" fill="url(#starGlow)"/><polygon class="star" points="${st}" fill="#f4b52e" stroke="#ffe08a" stroke-width="1.5"/><rect x="176" y="62" width="8" height="8" fill="#8ea39a"/>`;
+
+// Near snow, in front of the tree: bigger, brighter and quicker.
+for (let i = 0; i < 26; i++) h += flake(1.4 + rnd() * 2.2, 0.55 + rnd() * 0.4, 7 + rnd() * 7);
 
 const svg = h;
 </script>

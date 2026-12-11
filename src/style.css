@@ -2,10 +2,22 @@
    IDEA the IT help desk at the North Pole: games are tickets in a queue, the server rack is the tree
    PICTURE a server rack stacked into a Christmas tree, status LEDs blinking as ornaments, a cable garland and a gold star
    COLOUR pine green field, snow white ground, candy red for actions, gold for points
-   TYPE Pixelify Sans for titles and scores + Atkinson Hyperlegible for text
+   TYPE Terminal Grotesque for titles and scores + Atkinson Hyperlegible for text
    LAYOUT laptop: pine band with title, your desk card and the rack-tree; tab row; each game a full view. phone: title, tree, desk card, then tabs */
+/* One weight only: the range makes bold text use it as drawn rather than a smeared fake bold. */
+@font-face {
+  font-family: "Terminal Grotesque";
+  src: url("/fonts/terminal-grotesque.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
+  /* Headings, scores and tiles: Terminal Grotesque (Velvetyne, SIL Open Font License). */
+  --tech: "Terminal Grotesque", "Segoe UI", system-ui, sans-serif;
+  --cursor: url("/img/cursor.svg") 1 1, auto;
+  --cursor-pointer: url("/img/cursor.svg") 1 1, pointer;
   --bg: light-dark(#ffffff, #08140f);
   --ink: light-dark(#10231a, #e8f2ec);
   --mut: light-dark(#4d6359, #9db5a9);
@@ -23,6 +35,16 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
+}
+/* A snowflake with a pointer triangle (its tip is the hotspot); text fields keep the text cursor. */
+html {
+  cursor: var(--cursor);
+}
+a,
+summary,
+label,
+select {
+  cursor: var(--cursor-pointer);
 }
 * {
   box-sizing: border-box;
@@ -48,8 +70,8 @@ h1,
 h2,
 h3,
 .px {
-  font-family: "Pixelify Sans", "Courier New", monospace;
-  letter-spacing: -0.01em;
+  font-family: var(--tech);
+  letter-spacing: 0;
   line-height: 1.05;
   margin: 0;
 }
@@ -103,6 +125,8 @@ p {
   display: block;
   width: 100%;
   max-height: 430px;
+  /* The star's glow reaches past the top of the picture. */
+  overflow: visible;
 }
 .me {
   margin: 22px 0 clamp(24px, 4vw, 48px);
@@ -116,7 +140,7 @@ p {
   align-items: center;
 }
 .me .big {
-  font-family: "Pixelify Sans", monospace;
+  font-family: var(--tech);
   font-size: 34px;
   color: var(--gold);
   line-height: 1;
@@ -320,7 +344,7 @@ button,
   border: 0;
   background: var(--red);
   color: #fff;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 button:hover {
   filter: brightness(1.08);
@@ -409,12 +433,12 @@ th.n {
   white-space: nowrap;
 }
 .rank {
-  font-family: "Pixelify Sans", monospace;
+  font-family: var(--tech);
   font-size: 20px;
   width: 2.4em;
 }
 .tot {
-  font-family: "Pixelify Sans", monospace;
+  font-family: var(--tech);
   font-size: 22px;
   color: var(--red2);
 }
@@ -506,7 +530,7 @@ th.n {
   border-radius: 14px;
   border: 1.5px solid var(--line);
   background: var(--card);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   font-weight: 400;
 }
 .gc input {
@@ -555,7 +579,7 @@ th.n {
   font-size: clamp(24px, 3vw, 34px);
 }
 .side .cnt {
-  font-family: "Pixelify Sans", monospace;
+  font-family: var(--tech);
   font-size: 44px;
   line-height: 1;
 }
@@ -580,7 +604,7 @@ th.n {
   color: #a41d2e;
 }
 .q {
-  font-family: "Pixelify Sans", monospace;
+  font-family: var(--tech);
   font-size: clamp(30px, 4.6vw, 52px);
   line-height: 1.08;
   text-wrap: balance;
@@ -601,7 +625,7 @@ th.n {
   aspect-ratio: 1;
   display: grid;
   place-items: center;
-  font-family: "Pixelify Sans", monospace;
+  font-family: var(--tech);
   font-size: 30px;
   border: 2px solid var(--line);
   border-radius: 8px;
@@ -800,7 +824,7 @@ th.n {
   border-color: var(--red);
 }
 .place {
-  font-family: "Pixelify Sans", monospace;
+  font-family: var(--tech);
   font-size: 20px;
   color: var(--red2);
 }
@@ -819,7 +843,7 @@ th.n {
   top: 16px;
   border: 3px solid #b8202f;
   color: #b8202f;
-  font-family: "Pixelify Sans", monospace;
+  font-family: var(--tech);
   padding: 2px 10px;
   transform: rotate(6deg);
   font-size: 18px;
@@ -859,7 +883,7 @@ th.n {
   position: absolute;
   left: 16px;
   top: 12px;
-  font-family: "Pixelify Sans", monospace;
+  font-family: var(--tech);
   font-size: 24px;
   color: var(--red2);
 }
@@ -903,7 +927,7 @@ details.howto {
 }
 details.howto summary,
 .hcard summary {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   font-weight: 700;
   font-size: 18px;
   min-height: 44px;
@@ -987,9 +1011,73 @@ details.howto summary,
     opacity: 0.2;
   }
 }
+/* The tree's star (TreeArt.vue): its halo swells and the star brightens, slowly. */
+.star-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: halo 3s ease-in-out infinite;
+}
+.star {
+  animation: shine 3s ease-in-out infinite;
+}
+@keyframes halo {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+@keyframes shine {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 2px #f4b52e);
+  }
+  50% {
+    filter: drop-shadow(0 0 9px #ffe08a) brightness(1.15);
+  }
+}
+/* Snow over the tree: each flake falls from above the picture to below it, swaying side to side. */
+.fall {
+  animation: fall linear infinite;
+}
+@keyframes fall {
+  0% {
+    transform: translate(0, -10px);
+    opacity: 0;
+  }
+  /* Fade in and out at the edges, since the picture draws outside its box (for the star's glow). */
+  4% {
+    opacity: 1;
+  }
+  96% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate(var(--sway), 100px);
+  }
+  50% {
+    transform: translate(0, 200px);
+  }
+  75% {
+    transform: translate(calc(var(--sway) * -1), 300px);
+  }
+  100% {
+    transform: translate(0, 410px);
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .led {
+  .led,
+  .star-halo,
+  .star {
     animation: none;
+  }
+  .fall {
+    display: none;
   }
 }
 @media (max-width: 900px) {
@@ -1294,4 +1382,14 @@ button.sm {
   background: var(--pine);
   border-color: var(--pine);
   color: #fff;
+}
+
+/* Snow falling from the cursor (SnowTrail.vue): above the page, never in the way of a click. */
+.snow-trail {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 50;
 }
