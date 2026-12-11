@@ -10,70 +10,18 @@
   port = 8888
 
 
-# Every page has its own URL (src/router.ts), and each needs a rewrite to the app. Rewrites run before
-# Netlify Server, so a catch-all like /* would send /api/* to the app too: list the pages instead.
-# test/routes.test.mjs checks this list against the router.
-[[redirects]]
-  from = "/board"
-  to = "/index.html"
-  status = 200
 
+# Every page has its own URL (src/router.ts) and is served by the app, index.html. A catch-all like /*
+# can't be used: rewrites run before Netlify Server, so it would also send /api/* to the app. Instead:
+#   /:page matches one path segment (/wordle, /board), so never /api/state or /api/ws.
+#   /host/* covers the host panel's sections (/host/daily).
+# Real files (/assets/*, /img/*) still win over both. test/routes.test.mjs checks every page is covered.
 [[redirects]]
-  from = "/join"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/mygames"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/host"
+  from = "/:page"
   to = "/index.html"
   status = 200
 
 [[redirects]]
   from = "/host/*"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/debate"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/memes"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/tune"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/wordle"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/connections"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/infiltration"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/code"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/ducks"
   to = "/index.html"
   status = 200
