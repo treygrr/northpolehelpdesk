@@ -217,6 +217,45 @@ test("memes: hidden while submitting, anonymous while voting, named after", asyn
   process.env.NPD_FAKE_TODAY = "2026-12-14";
 });
 
+test("meme votes count from a host's tab and in test mode, but players can't vote by owner id", async () => {
+  process.env.NPD_FAKE_TODAY = "2026-12-15";
+
+  const annVotesForBob = async (headers) => {
+    const before = (await call("state", { headers })).data;
+    const bobsMeme = Object.keys(before.memes).find((key) => before.memes[key].caption === "Bob's meme");
+    const voted = await call("play", { body: { memeVote: bobsMeme }, headers });
+    const after = (await call("state", { headers })).data;
+
+    assert.equal(voted.status, 200, voted.data.error);
+    assert.equal(after.plays[after.me].memeVote, bobsMeme, "the page marks the vote");
+  };
+
+  await annVotesForBob(as(T.Ann));
+  await annVotesForBob({ ...as(T.Ann), ...asHost() });
+
+  const bobsId = idOf((await call("state", { headers: as(T.Ann) })).data, "Bob");
+  const byOwner = await call("play", { body: { memeVote: bobsId }, headers: as(T.Ann) });
+
+  assert.equal(byOwner.status, 400, "a player can't probe who entered");
+
+  const testDay = (day) => ({ ...asHost(), "x-preview-date": day });
+  const tokens = {};
+
+  for (const who of ["Ann", "Bob"]) {
+    const body = { name: `${who} Test`, pin: "1234", games: { memes: true } };
+    const form = new FormData();
+
+    tokens[who] = (await call("signup", { body, headers: testDay("2026-12-14") })).data.token;
+    form.append("file", new File([new Uint8Array([137, 80, 78, 71])], "m.png", { type: "image/png" }));
+    form.append("caption", `${who}'s meme`);
+    await call("meme", { form, headers: { ...as(tokens[who]), ...testDay("2026-12-14") } });
+  }
+
+  await annVotesForBob({ ...as(tokens.Ann), ...testDay("2026-12-15") });
+  await call("host/test-reset", { body: {}, headers: testDay("2026-12-14") });
+  process.env.NPD_FAKE_TODAY = "2026-12-14";
+});
+
 test("hosts still see everything", async () => {
   const { data } = await call("state", { headers: { "x-host": T.host } });
 

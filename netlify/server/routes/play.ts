@@ -115,11 +115,11 @@ async function guessConnections(request: PlayerRequest, picked: string[]) {
   });
 }
 
-/** Votes arrive with the meme's anonymous id. */
-async function voteForMeme(request: PlayerRequest, anonymousId: string) {
+/** Votes arrive with the key the voter's page lists the meme under. */
+async function voteForMeme(request: PlayerRequest, memeKey: string) {
   if (memes.phase(request.settings, request.today) !== "vote") return fail("Voting isn't open");
 
-  const ownerId = memes.ownerOf(Object.keys(request.space.memes), anonymousId);
+  const ownerId = memes.votedOwner(request.viewer.isHost, Object.keys(request.space.memes), memeKey);
 
   if (!ownerId) return fail("That meme is gone");
 

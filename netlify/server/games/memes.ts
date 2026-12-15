@@ -75,6 +75,14 @@ export function asSeen(audience: Audience, ownerId: string, meme: Meme) {
   return { src: signedSrc(`vote-${anonymousId(ownerId)}`), caption: meme.caption, ...mine };
 }
 
+/**
+ * Whose meme a vote is for, from the key the voter's page lists it under (see keyFor): hosts' pages use the
+ * owner's id, players' the anonymous one. A player's vote by owner id is refused, since accepting it would
+ * reveal who entered.
+ */
+export const votedOwner = (isHost: boolean, ownerIds: string[], key: string) =>
+  isHost && ownerIds.includes(key) ? key : ownerOf(ownerIds, key);
+
 /** A vote as this audience sees it: until voting closes, players see their own vote and others as "hidden". */
 export function voteAsSeen(audience: Audience, voterId: string, votedFor: string) {
   if (audience.isHost || audience.phase === "done") return votedFor;
